@@ -7,6 +7,8 @@ import {
   MEDICINE_REMINDER_CHANNEL_ID,
   MEDICINE_SLOTS,
   MedicineSlot,
+  TodayMedicine,
+  medicineCourse,
   to12Hour,
 } from '@app/core';
 import { CustomButton, CustomDatePicker, fontFamilies } from '@app/ui';
@@ -62,6 +64,39 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
     const reminders = useReminderPermission(MEDICINE_REMINDER_CHANNEL_ID);
     const [showSettings, setShowSettings] = useState(false);
     const muted = theme.colors.onSurfaceVariant;
+
+    /**
+     * Which days the dose is for and how long the course has left, by the
+     * same rules the reminders follow: "Once a week (Tuesday) · Until 26 May",
+     * "Every day · 12 days left". The web's panel does not say this.
+     */
+    const courseLine = (item: TodayMedicine): string => {
+      const now = new Date();
+      const course = medicineCourse?.(item, now);
+      if (!course) return '';
+      const day =
+        course.weekday !== null ? t(`todayMedicines.course.weekday.${course.weekday}`) : '';
+      const kind =
+        course.kind === 'weekly' && day
+          ? t('todayMedicines.course.weeklyOn', { day })
+          : t(`todayMedicines.course.${course.kind}`);
+      const left = course.daysLeft;
+      let rest = '';
+      if (course.continues) {
+        rest = t('todayMedicines.course.ongoing');
+      } else if (left === 1) {
+        rest = t('todayMedicines.course.lastDay');
+      } else if (left !== null && left > 1 && left <= 30) {
+        rest = t('todayMedicines.course.daysLeft', { count: left });
+      } else if (left !== null && left > 30 && course.lastDay) {
+        const last = course.lastDay;
+        const year = last.getFullYear() !== now.getFullYear() ? ` ${last.getFullYear()}` : '';
+        rest = t('todayMedicines.course.until', {
+          date: `${last.getDate()} ${t(`monthNames.${last.getMonth()}`)}${year}`,
+        });
+      }
+      return [kind, rest].filter(Boolean).join(' · ');
+    };
 
     if (today.isLoading) {
       return (
@@ -440,6 +475,24 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
                           {item.instructions}
                         </Text>
                       ) : null}
+                      {courseLine(item) ? (
+                        <View style={styles.courseRow}>
+                          <Icon
+                            name="calendar-clock-outline"
+                            size={12}
+                            color={isTaken ? muted : theme.colors.primary}
+                          />
+                          <Text
+                            numberOfLines={2}
+                            style={[
+                              styles.courseText,
+                              { color: isTaken ? muted : theme.colors.primary },
+                            ]}
+                          >
+                            {courseLine(item)}
+                          </Text>
+                        </View>
+                      ) : null}
                       {item?.doctorName ? (
                         <Text style={[styles.doseMeta, { color: muted }]}>
                           {doctorTitle(item.doctorName)}
@@ -735,6 +788,17 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     fontSize: 11,
     marginTop: 2,
+  },
+  courseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  courseText: {
+    flex: 1,
+    fontFamily: fontFamilies.medium,
+    fontSize: 11.5,
   },
   doseBadge: {
     alignSelf: 'flex-start',

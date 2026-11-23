@@ -47,6 +47,8 @@ import {
   handleMedicineReminderEvent,
   isAlternateDayMedicine,
   isMedicineDueOn,
+  medicineCourse,
+  medicineDoseKind,
   isMedicineWithoutReminder,
   isWeeklyMedicine,
   medicineCourseDays,
@@ -603,5 +605,42 @@ describe('handleMedicineReminderEvent', () => {
     await handleMedicineReminderEvent({} as any);
     expect(mockNotifications.cancelReminder).not.toHaveBeenCalled();
     expect(readTakenLog('2026-11-22')).toEqual({});
+  });
+});
+
+describe('medicineDoseKind and medicineCourse — the line on the Today\u2019s Medicines card', () => {
+  it('names the days a dose is for, by the reminders\u2019 own rules', () => {
+    expect(medicineDoseKind('0+0+1')).toBe('daily');
+    expect(medicineDoseKind('ONCEWKLY')).toBe('weekly');
+    expect(medicineDoseKind('Useonalternatedays')).toBe('alternate');
+    expect(medicineDoseKind('SOS')).toBe('asNeeded');
+    expect(medicineDoseKind('STAT')).toBe('onceOnly');
+    expect(medicineDoseKind('Usetwiceweekly')).toBe('someDaysWeek');
+    expect(medicineDoseKind('monthly')).toBe('lessThanWeekly');
+    expect(medicineDoseKind('')).toBe('daily');
+  });
+
+  it("Jahed's D-Cap: once a week on Tuesday, until 15 May", () => {
+    const course = medicineCourse({ frequency: 'ONCEWKLY', duration: '6 Months', startDate: '2026-11-17' }, at(2026, 11, 23, 9));
+    expect(course).toMatchObject({ kind: 'weekly', weekday: 2, continues: false, daysLeft: 174 });
+    expect(course.lastDay).toEqual(at(2027, 5, 15));
+  });
+
+  it('days left count today; the last day says 1', () => {
+    const filfresh = { frequency: '0+0+1', duration: '1 Months', startDate: '2026-11-17' };
+    expect(medicineCourse(filfresh, at(2026, 11, 23)).daysLeft).toBe(24);
+    expect(medicineCourse(filfresh, at(2026, 12, 16, 22)).daysLeft).toBe(1);
+  });
+
+  it('"Continue" never ends; a duration it cannot read, or no start day, tells no end', () => {
+    expect(medicineCourse({ frequency: '1+0+1', duration: 'Continue', startDate: '2026-11-17' }, at(2026, 11, 23))).toMatchObject({ continues: true, daysLeft: null, lastDay: null });
+    expect(medicineCourse({ frequency: '1+0+1', duration: '', startDate: '2026-11-17' }, at(2026, 11, 23))).toMatchObject({ continues: false, daysLeft: null });
+    expect(medicineCourse({ frequency: '1+0+1', duration: '৭ দিন', startDate: '2026-11-17' }, at(2026, 11, 23)).daysLeft).toBeNull();
+    expect(medicineCourse({ frequency: 'ONCEWKLY', duration: '7 Days', startDate: '' }, at(2026, 11, 23))).toMatchObject({ weekday: null, daysLeft: null });
+    expect(medicineCourse(null, at(2026, 11, 23))).toMatchObject({ kind: 'daily', daysLeft: null });
+  });
+
+  it('a course not started yet has all its days left', () => {
+    expect(medicineCourse({ frequency: '1+0+1', duration: '5 Days', startDate: '2026-11-25' }, at(2026, 11, 23)).daysLeft).toBe(5);
   });
 });

@@ -1308,7 +1308,31 @@
     "slotAllTaken": "All taken",
     "done": "Done",
     "lateNight": "You have {{count}} untaken dose today. Please take it before sleeping.",
-    "lateNight_plural": "You have {{count}} untaken doses today. Please take them before sleeping."
+    "lateNight_plural": "You have {{count}} untaken doses today. Please take them before sleeping.",
+    "course": {
+      "daily": "Every day",
+      "weekly": "Once a week",
+      "weeklyOn": "Once a week ({{day}})",
+      "alternate": "Every other day",
+      "asNeeded": "Only when needed (SOS)",
+      "onceOnly": "Once only (STAT)",
+      "someDaysWeek": "Some days of the week",
+      "lessThanWeekly": "Not every week",
+      "ongoing": "Ongoing",
+      "lastDay": "Last day today",
+      "daysLeft": "{{count}} day left",
+      "daysLeft_plural": "{{count}} days left",
+      "until": "Until {{date}}",
+      "weekday": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      }
+    }
   },
   "alarm": {
     "title": "New Alarm",

@@ -185,6 +185,73 @@ export const isAlternateDayMedicine = (frequency: string): boolean =>
   !isWeeklyMedicine(frequency) &&
   ALTERNATE_DAYS.test(String(frequency ?? ''));
 
+/** Which days a dose is taken on, by the same rules the reminders follow. */
+export type MedicineDoseKind =
+  | 'daily'
+  | 'weekly'
+  | 'alternate'
+  | 'asNeeded'
+  | 'onceOnly'
+  | 'someDaysWeek'
+  | 'lessThanWeekly';
+
+export const medicineDoseKind = (frequency: string): MedicineDoseKind => {
+  const text = String(frequency ?? '');
+  if (AS_NEEDED.test(text)) return 'asNeeded';
+  if (ONCE_ONLY.test(text)) return 'onceOnly';
+  if (SOME_DAYS_A_WEEK.test(text)) return 'someDaysWeek';
+  if (LESS_THAN_WEEKLY.test(text)) return 'lessThanWeekly';
+  if (ONCE_A_WEEK.test(text)) return 'weekly';
+  if (ALTERNATE_DAYS.test(text)) return 'alternate';
+  return 'daily';
+};
+
+/** What the patient is told about a course on `day`, for the Today's Medicines card. */
+export interface MedicineCourse {
+  kind: MedicineDoseKind;
+  /** 0 (Sunday) – 6: the day of the week a once-a-week dose falls on; null when not weekly or no start day. */
+  weekday: number | null;
+  /** True for "Continue": the course has no end. */
+  continues: boolean;
+  /** Days left, today included (1 = today is the last day); null when it never ends or cannot be told. */
+  daysLeft: number | null;
+  /** The course's last day; null when it never ends or cannot be told. */
+  lastDay: Date | null;
+}
+
+/**
+ * The course as the server counts it (start day + duration), told from `day`.
+ * A duration that cannot be read is left out here: the server's 7-day stand-in
+ * is a guess, not something to tell the patient.
+ */
+export const medicineCourse = (
+  medicine: Pick<ReminderMedicine, 'frequency' | 'duration' | 'startDate'> | null | undefined,
+  day: Date,
+): MedicineCourse => {
+  const kind = medicineDoseKind(medicine?.frequency ?? '');
+  const start = parseDay(medicine?.startDate ?? '');
+  const text = String(medicine?.duration ?? '').trim();
+  const continues = /^continue$/i.test(text);
+  const amount = Number(text.split(/\s+/)[0]);
+  const written = continues || (Number.isFinite(amount) && amount > 0);
+  const days = written ? medicineCourseDays(text) : null;
+
+  let daysLeft: number | null = null;
+  let lastDay: Date | null = null;
+  if (start && days !== null) {
+    const sinceStart = daysBetween(start, midnight(day));
+    daysLeft = Math.max(0, days - Math.max(0, sinceStart));
+    lastDay = addDays(start, days - 1);
+  }
+  return {
+    kind,
+    weekday: kind === 'weekly' && start ? start.getDay() : null,
+    continues,
+    daysLeft,
+    lastDay,
+  };
+};
+
 /**
  * Whether `medicine` is reminded on `day`: its dose is one a reminder can be
  * set for, its course covers the day (start ≤ day < start + duration), and the
