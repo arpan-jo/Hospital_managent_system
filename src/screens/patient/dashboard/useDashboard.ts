@@ -51,6 +51,8 @@ export const useDashboard = () => {
    * phone with no connection, else just a failure. Null while not all failed.
    */
   const [failure, setFailure] = useState<FailureKind | null>(null);
+  /** The last read brought every figure (reports, bills, messages): a nought among them is a real one. */
+  const [figuresRead, setFiguresRead] = useState(false);
   const isMountedRef = useRef(true);
   /** Only the newest read may land. */
   const readRef = useRef(0);
@@ -95,6 +97,7 @@ export const useDashboard = () => {
         result?.status === 'rejected' ? failureKindOf((result as PromiseRejectedResult)?.reason) : null,
       );
       setAllFailed(everyFailed);
+      setFiguresRead([pathology, radiology, bills, threads].every(result => result?.status === 'fulfilled'));
       setFailure(
         !everyFailed
           ? null
@@ -130,6 +133,7 @@ export const useDashboard = () => {
     isRefreshing,
     allFailed,
     failure,
+    figuresRead,
     next,
     pendingReports: reports.pending,
     readyReports: reports.ready,

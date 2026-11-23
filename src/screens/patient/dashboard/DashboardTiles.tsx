@@ -1,8 +1,11 @@
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { to12Hour } from '@app/core';
 import { fontFamilies, useAppTheme } from '@app/ui';
+import type { TodayMedicinesSummary } from '../myPrescriptions/TodayMedicinesPanel';
 import { aiPalette, withAlpha } from '../../../components/ai/aiPalette';
 
 /** A colour a tile or a shortcut wears — each keeps its own, in light and dark alike. */
@@ -80,6 +83,87 @@ export const StatTiles = memo<{ items: StatTileItem[] }>(function StatTiles({ it
     </View>
   );
 });
+
+/**
+ * In place of the four tiles when every figure is nought: one line saying
+ * nothing waits on the patient, rather than four large zeros.
+ */
+export const AllClearRow = memo(function AllClearRow() {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { ink, tint } = useTone('green');
+  return (
+    <View style={[styles.allClear, { backgroundColor: theme.colors.surface }]}>
+      <View style={[styles.allClearIcon, { backgroundColor: tint }]}>
+        <Icon name="check-circle-outline" size={20} color={ink} />
+      </View>
+      <Text style={[styles.allClearText, { color: theme.colors.onSurfaceVariant }]}>
+        {t('dashboard.allClear')}
+      </Text>
+    </View>
+  );
+});
+
+/**
+ * Today's medicines in a line near the top: how many doses are taken and the
+ * next one due. A tap goes down to the full list on the same page.
+ */
+export const MedicinesSummaryCard = memo<{ summary: TodayMedicinesSummary | null; onPress: () => void }>(
+  function MedicinesSummaryCard({ summary, onPress }) {
+    const theme = useAppTheme();
+    const { t } = useTranslation();
+    const brand = useTone('brand');
+    const green = useTone('green');
+    const total = Math.max(0, Number(summary?.total) || 0);
+    if (!summary || total <= 0) return null;
+    const taken = Math.min(total, Math.max(0, Number(summary?.taken) || 0));
+    const allTaken = taken >= total;
+    const tone = allTaken ? green : brand;
+    const line = allTaken
+      ? t('dashboard.medsAllTaken', { count: total })
+      : t('todayMedicines.takenOf', { taken, count: total });
+    const next = allTaken
+      ? ''
+      : summary?.next
+        ? t('dashboard.medsNext', {
+            slot: t(`todayMedicines.slot.${summary.next.slot}`),
+            time: to12Hour(summary.next.time),
+          })
+        : t('dashboard.medsLeft', { count: total - taken });
+    return (
+      <Pressable
+        onPress={() => onPress?.()}
+        accessibilityRole="button"
+        accessibilityLabel={[t('dashboard.todayMedicines'), line, next].filter(Boolean).join(', ')}
+        style={({ pressed }) => [
+          styles.medsCard,
+          { backgroundColor: theme.colors.surface, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <View style={[styles.medsIcon, { backgroundColor: tone.tint }]}>
+          <Icon name={allTaken ? 'check-all' : 'pill'} size={22} color={tone.ink} />
+        </View>
+        <View style={styles.flex}>
+          <Text numberOfLines={1} style={[styles.medsTitle, { color: theme.colors.onSurface }]}>
+            {t('dashboard.todayMedicines')}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.medsLine, { color: allTaken ? green.ink : theme.colors.onSurfaceVariant }]}
+          >
+            {line}
+          </Text>
+          {next ? (
+            <Text numberOfLines={1} style={[styles.medsNext, { color: brand.ink }]}>
+              {next}
+            </Text>
+          ) : null}
+        </View>
+        <Icon name="chevron-down" size={22} color={theme.colors.onSurfaceVariant} />
+      </Pressable>
+    );
+  },
+);
 
 export interface QuickActionItem {
   key: string;
@@ -182,6 +266,59 @@ export const QuickActions = memo<{ primaries: PromoItem[]; items: QuickActionIte
 });
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
+  allClear: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  allClearIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  allClearText: {
+    flex: 1,
+    fontFamily: fontFamilies.medium,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  medsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  medsIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  medsTitle: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 15,
+  },
+  medsLine: {
+    fontFamily: fontFamilies.medium,
+    fontSize: 12.5,
+    marginTop: 1,
+  },
+  medsNext: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 12.5,
+    marginTop: 1,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

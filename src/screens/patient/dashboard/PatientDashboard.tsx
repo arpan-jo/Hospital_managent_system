@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -34,10 +34,18 @@ import { useSignOut } from '../../../hooks/useSignOut';
 import { useRefreshUnreadNotifications } from '../../../hooks/useUnreadNotifications';
 import { DrawerParamList } from '../../../navigation/DrawerNavigator';
 import { TAB_BAR_CLEARANCE } from '../../../navigation/tabBarLayout';
-import TodayMedicinesPanel from '../myPrescriptions/TodayMedicinesPanel';
+import TodayMedicinesPanel, { TodayMedicinesSummary } from '../myPrescriptions/TodayMedicinesPanel';
 import TodayQueueCard from '../appointments/TodayQueueCard';
 import { useTodayQueue } from '../appointments/useTodayQueue';
-import { PromoItem, QuickActionItem, QuickActions, StatTileItem, StatTiles } from './DashboardTiles';
+import {
+  AllClearRow,
+  MedicinesSummaryCard,
+  PromoItem,
+  QuickActionItem,
+  QuickActions,
+  StatTileItem,
+  StatTiles,
+} from './DashboardTiles';
 import NextAppointmentCard from './NextAppointmentCard';
 import { useDashboard } from './useDashboard';
 
@@ -200,6 +208,36 @@ export const PatientDashboard = observer(() => {
   const openNotifications = useCallback(() => drawer()?.navigate?.('Notifications'), [drawer]);
 
   const { pendingReports, readyReports, dueTotal, unreadMessages } = viewModel;
+  // Every figure read and every one nought: one line in place of four zeros.
+  const allClear =
+    !viewModel?.isLoading &&
+    !viewModel?.allFailed &&
+    Boolean(viewModel?.figuresRead) &&
+    (pendingReports ?? 0) === 0 &&
+    (readyReports ?? 0) === 0 &&
+    (dueTotal ?? 0) <= 0 &&
+    (unreadMessages ?? 0) === 0;
+
+  // Today's medicines, told by the panel further down, for the line up top.
+  const [medsSummary, setMedsSummary] = useState<TodayMedicinesSummary | null>(null);
+  const onMedsSummary = useCallback((summary: TodayMedicinesSummary | null) => {
+    setMedsSummary(current =>
+      current?.total === summary?.total &&
+      current?.taken === summary?.taken &&
+      current?.next?.slot === summary?.next?.slot &&
+      current?.next?.time === summary?.next?.time
+        ? current
+        : summary,
+    );
+  }, []);
+
+  // The line up top scrolls down to the panel itself.
+  const scrollRef = useRef<ScrollView>(null);
+  const bodyY = useRef(0);
+  const medsY = useRef(0);
+  const goToMedicines = useCallback(() => {
+    scrollRef.current?.scrollTo?.({ y: Math.max(0, bodyY.current + medsY.current - insets.top - 8), animated: true });
+  }, [insets.top]);
 
   const tiles: StatTileItem[] = useMemo(
     () => [
@@ -297,6 +335,7 @@ export const PatientDashboard = observer(() => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={32}
@@ -357,7 +396,12 @@ export const PatientDashboard = observer(() => {
           </View>
         </View>
 
-        <View style={[styles.body, { marginTop: -OVERLAP }]}>
+        <View
+          style={[styles.body, { marginTop: -OVERLAP }]}
+          onLayout={event => {
+            bodyY.current = event?.nativeEvent?.layout?.y ?? 0;
+          }}
+        >
           <NextAppointmentCard
             next={viewModel.next}
             isLoading={viewModel.isLoading}
@@ -381,16 +425,25 @@ export const PatientDashboard = observer(() => {
           {/* Today's tokens, when there is a visit today — as the portal puts them up top. */}
           <TodayQueueCard entries={queue.entries} />
 
+          <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
+
           <SectionTitle>{t('dashboard.overview')}</SectionTitle>
-          <StatTiles items={tiles} />
+          {allClear ? <AllClearRow /> : <StatTiles items={tiles} />}
 
           <SectionTitle>{t('dashboard.quickActions')}</SectionTitle>
           <QuickActions primaries={primaries} items={shortcuts} />
 
-          <SectionTitle action={t('dashboard.seeAll')} onAction={openPrescriptions}>
-            {t('dashboard.todayMedicines')}
-          </SectionTitle>
-          <TodayMedicinesPanel patientCode={null} />
+          <View
+            style={styles.medsSection}
+            onLayout={event => {
+              medsY.current = event?.nativeEvent?.layout?.y ?? 0;
+            }}
+          >
+            <SectionTitle action={t('dashboard.seeAll')} onAction={openPrescriptions}>
+              {t('dashboard.todayMedicines')}
+            </SectionTitle>
+            <TodayMedicinesPanel patientCode={null} onSummary={onMedsSummary} />
+          </View>
         </View>
       </ScrollView>
       {showBar ? (
@@ -499,6 +552,9 @@ const styles = StyleSheet.create({
   sectionAction: {
     fontFamily: fontFamilies.semibold,
     fontSize: 13,
+  },
+  medsSection: {
+    gap: 14,
   },
   failed: {
     flexDirection: 'row',

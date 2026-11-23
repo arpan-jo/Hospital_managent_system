@@ -1111,7 +1111,7 @@
     "billsDue": "Bills due",
     "unreadMessages": "Unread messages",
     "quickActions": "Quick actions",
-    "messageDoctor": "Message a doctor",
+    "messageDoctor": "Messages",
     "prescriptions": "Prescriptions",
     "vitals": "Vitals",
     "reports": "Reports",
@@ -1123,7 +1123,13 @@
     "date": "Date",
     "time": "Time",
     "tokenLabel": "Token",
-    "loadFailedRetry": "Couldn't load your dashboard. Please try again."
+    "loadFailedRetry": "Couldn't load your dashboard. Please try again.",
+    "allClear": "Nothing is waiting on you: no pending reports, bills due or unread messages.",
+    "medsAllTaken": "Today's dose is taken",
+    "medsAllTaken_plural": "All {{count}} doses taken today",
+    "medsNext": "Next: {{slot}}, {{time}}",
+    "medsLeft": "{{count}} dose left for today",
+    "medsLeft_plural": "{{count}} doses left for today"
   },
   "messages": {
     "title": "Messages",

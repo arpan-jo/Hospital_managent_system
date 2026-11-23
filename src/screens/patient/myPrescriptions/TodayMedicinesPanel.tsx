@@ -1,4 +1,4 @@
-import React, { memo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -43,27 +43,86 @@ const toDate = (hhmm: string) => {
   date.setHours(Number.isFinite(h) ? h : 0, Number.isFinite(m) ? m : 0, 0, 0);
   return date;
 };
+/** 'HH:mm' as minutes since midnight; 0 for anything else. */
+const minutesOf = (hhmm?: string) => {
+  const [h, m] = String(hhmm ?? '').split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+};
 const toHHmm = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(
     date.getMinutes(),
   ).padStart(2, '0')}`;
+
+/** Today in a line, for a summary elsewhere on the page (the home screen's). */
+export interface TodayMedicinesSummary {
+  total: number;
+  taken: number;
+  /** The next slot with a dose still to take, now or later today; null when none is to come. */
+  next: { slot: MedicineSlot; time: string } | null;
+}
 
 interface TodayMedicinesPanelProps {
   /** One family member's medicines; null for everyone's. */
   patientCode?: string | null;
   /** Shown in the header when a member is chosen. */
   patientName?: string | null;
+  /** Told today's summary whenever it changes; null while loading or with nothing today. */
+  onSummary?: (summary: TodayMedicinesSummary | null) => void;
 }
 
 /** The portal's Today's Medicines panel. */
 export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
-  function TodayMedicinesPanel({ patientCode, patientName }) {
+  function TodayMedicinesPanel({ patientCode, patientName, onSummary }) {
     const theme = useTheme();
     const { t } = useTranslation();
     const today = useTodayMedicines(patientCode || null);
     const reminders = useReminderPermission(MEDICINE_REMINDER_CHANNEL_ID);
     const [showSettings, setShowSettings] = useState(false);
     const muted = theme.colors.onSurfaceVariant;
+
+    // The patient's name on each medicine only tells something when the list
+    // covers more than one person (a family member's with the patient's own).
+    const severalPeople = useMemo(
+      () =>
+        new Set(
+          (today.medicines ?? [])
+            .map(item => item?.patientCode || item?.patientName)
+            .filter(Boolean),
+        ).size > 1,
+      [today.medicines],
+    );
+
+    // The next slot still to take: due now or later today, not one already
+    // past; the earliest by the patient's own times.
+    const nextSlot = today.isLoading
+      ? null
+      : today.groups
+          .filter(
+            group =>
+              today.slotState(group.slot) !== 'past' &&
+              group.medicines.some(
+                item => !today.log?.[doseKey(item?.prescriptionId, group.slot)],
+              ),
+          )
+          .sort(
+            (a, b) =>
+              minutesOf(today.slotTimes?.[a.slot]) -
+              minutesOf(today.slotTimes?.[b.slot]),
+          )[0]?.slot ?? null;
+    const nextTime = nextSlot ? today.slotTimes?.[nextSlot] ?? '' : '';
+    const hasMedicines = !today.isLoading && today.medicines.length > 0;
+    useEffect(() => {
+      if (!onSummary) return;
+      onSummary(
+        hasMedicines
+          ? {
+              total: today.totalDoses,
+              taken: today.takenDoses,
+              next: nextSlot ? { slot: nextSlot, time: nextTime } : null,
+            }
+          : null,
+      );
+    }, [onSummary, hasMedicines, today.totalDoses, today.takenDoses, nextSlot, nextTime]);
 
     /**
      * Which days the dose is for and how long the course has left, by the
@@ -498,7 +557,7 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
                           {doctorTitle(item.doctorName)}
                         </Text>
                       ) : null}
-                      {!patientCode && item?.patientName ? (
+                      {!patientCode && severalPeople && item?.patientName ? (
                         <View
                           style={[
                             styles.badge,

@@ -1111,7 +1111,7 @@
     "billsDue": "বকেয়া বিল",
     "unreadMessages": "অপঠিত মেসেজ",
     "quickActions": "দ্রুত কাজ",
-    "messageDoctor": "ডাক্তারকে মেসেজ",
+    "messageDoctor": "মেসেজ",
     "prescriptions": "প্রেসক্রিপশন",
     "vitals": "ভাইটালস",
     "reports": "রিপোর্ট",
@@ -1123,7 +1123,13 @@
     "date": "তারিখ",
     "time": "সময়",
     "tokenLabel": "টোকেন",
-    "loadFailedRetry": "ড্যাশবোর্ড লোড করা যায়নি। আবার চেষ্টা করুন।"
+    "loadFailedRetry": "ড্যাশবোর্ড লোড করা যায়নি। আবার চেষ্টা করুন।",
+    "allClear": "আপনার জন্য অপেক্ষায় কিছু নেই: কোনো বাকি রিপোর্ট, বকেয়া বিল বা নতুন মেসেজ নেই।",
+    "medsAllTaken": "আজকের ডোজ খাওয়া হয়েছে",
+    "medsAllTaken_plural": "আজকের {{count}}টি ডোজই খাওয়া হয়েছে",
+    "medsNext": "পরের ডোজ: {{slot}}, {{time}}",
+    "medsLeft": "আজ আরও {{count}}টি ডোজ বাকি",
+    "medsLeft_plural": "আজ আরও {{count}}টি ডোজ বাকি"
   },
   "messages": {
     "title": "মেসেজ",
