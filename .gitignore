@@ -78,3 +78,6 @@ yarn-error.log
 .mcp.json
 
 
+
+# Shared AI memory (local link to ~/.claude memory; holds test logins)
+.ai-memory
