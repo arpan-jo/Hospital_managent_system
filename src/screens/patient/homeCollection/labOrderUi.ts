@@ -100,7 +100,10 @@ export const slotReason = (reason: string | null | undefined, t: (key: string) =
  * is read as it is.
  */
 export const bdInstant = (value: string | null | undefined): number => {
-  const text = String(value ?? '').trim();
+  // .NET writes up to seven fraction digits; three are all a Date needs, whatever the engine.
+  const text = String(value ?? '')
+    .trim()
+    .replace(/(\.\d{3})\d+/, '$1');
   if (!text) return NaN;
   const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(text) ? text : `${text}+06:00`;
   return new Date(zoned).getTime();
@@ -157,7 +160,8 @@ export const BOOKING_TEST_PAGE = 20;
  * The longest each field may be — what the backend's columns hold (the portal
  * caps only some of them); longer would fail on the server with no reason given.
  */
-export const BOOKING_LIMITS = { address: 500, landmark: 200, phone: 16, coupon: 50, note: 1000 } as const;
+// The phone box holds what people paste ("+880 1712-345 678"): the column is 30; the 11 digits are sent.
+export const BOOKING_LIMITS = { address: 500, landmark: 200, phone: 30, coupon: 50, note: 1000 } as const;
 
 export const ADDRESS_LABELS = ['home', 'office', 'other'] as const;
 export type AddressLabel = (typeof ADDRESS_LABELS)[number];

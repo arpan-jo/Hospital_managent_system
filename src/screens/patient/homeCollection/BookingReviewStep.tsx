@@ -6,6 +6,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { formatLongDate, formatTaka } from '@app/core';
 import { CustomButton, CustomInput, fontFamilies } from '@app/ui';
 import { useMonthNames } from '../../../hooks/useMonthNames';
+import { DetailCard, DetailHeading } from '../reports/RecordDetail';
 import { DONE } from './LabOrderCard';
 import type { BookingStep, NewLabOrderViewModel } from './useNewLabOrder';
 
@@ -15,16 +16,18 @@ interface ReviewRowProps {
   onChange?: () => void;
 }
 
-/** One fact of the visit, with the way back to fix it. */
+/** One fact of the visit — the label over the value — with the way back to fix it. */
 const ReviewRow = ({ label, value, onChange }: ReviewRowProps) => {
   const theme = useTheme();
   const { t } = useTranslation();
   return (
     <View style={[styles.reviewRow, { borderTopColor: theme.colors.outlineVariant }]}>
-      <Text style={[styles.reviewLabel, { color: theme.colors.onSurfaceVariant }]}>{label}</Text>
-      <Text style={[styles.reviewValue, { color: theme.colors.onSurface }]}>{value || '—'}</Text>
+      <View style={styles.flex}>
+        <Text style={[styles.reviewLabel, { color: theme.colors.onSurfaceVariant }]}>{label}</Text>
+        <Text style={[styles.reviewValue, { color: theme.colors.onSurface }]}>{value || '—'}</Text>
+      </View>
       {onChange ? (
-        <Pressable onPress={onChange} accessibilityRole="button" hitSlop={6}>
+        <Pressable onPress={onChange} accessibilityRole="button" hitSlop={12}>
           <Text style={[styles.change, { color: theme.colors.primary }]}>{t('homeCollection.change')}</Text>
         </Pressable>
       ) : null}
@@ -72,8 +75,8 @@ export const BookingReviewStep = memo<{ viewModel: NewLabOrderViewModel; onEdit:
         showsVerticalScrollIndicator={false}
       >
         {/* ── The visit ── */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>{t('homeCollection.yourVisit')}</Text>
+        <DetailCard>
+          <DetailHeading icon="calendar-account-outline">{t('homeCollection.yourVisit')}</DetailHeading>
           <ReviewRow label={t('homeCollection.patient')} value={viewModel?.activeProfile?.fullName ?? ''} />
           <ReviewRow label={t('homeCollection.dateTime')} value={when} onChange={() => onEdit?.(3)} />
           <ReviewRow label={t('homeCollection.address')} value={where} onChange={() => onEdit?.(2)} />
@@ -87,11 +90,11 @@ export const BookingReviewStep = memo<{ viewModel: NewLabOrderViewModel; onEdit:
             compact
             style={styles.note}
           />
-        </View>
+        </DetailCard>
 
         {/* ── What it comes to ── */}
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>{t('homeCollection.payment')}</Text>
+        <DetailCard>
+          <DetailHeading icon="cash-multiple">{t('homeCollection.payment')}</DetailHeading>
           {(viewModel?.picked ?? []).map(item => (
             <PriceLine key={`t-${item?.itemId}`} label={item?.itemName ?? ''} value={formatTaka(item?.price)} />
           ))}
@@ -137,6 +140,9 @@ export const BookingReviewStep = memo<{ viewModel: NewLabOrderViewModel; onEdit:
               onPress={viewModel.checkCoupon}
               loading={viewModel?.isCheckingCoupon}
               disabled={!viewModel?.coupon || !(viewModel?.picked?.length ?? 0) || !!viewModel?.isCheckingCoupon}
+              // Tonal in the app's own container colours, not Paper's lilac.
+              buttonColor={result?.ok ? undefined : theme.colors.primaryContainer}
+              textColor={result?.ok ? undefined : theme.colors.onPrimaryContainer}
               style={styles.apply}
             >
               {result?.ok ? t('homeCollection.couponApplied') : t('homeCollection.couponApply')}
@@ -163,7 +169,7 @@ export const BookingReviewStep = memo<{ viewModel: NewLabOrderViewModel; onEdit:
             </View>
           </View>
           <Text style={[styles.soon, { color: muted }]}>{t('homeCollection.paymentSoon')}</Text>
-        </View>
+        </DetailCard>
       </ScrollView>
     );
   },
@@ -178,31 +184,21 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     gap: 12,
   },
-  card: {
-    borderRadius: 16,
-    padding: 14,
-  },
-  cardTitle: {
-    fontFamily: fontFamilies.semibold,
-    fontSize: 14.5,
-    marginBottom: 6,
-  },
   reviewRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingVertical: 9,
   },
   reviewLabel: {
-    width: 84,
     fontFamily: fontFamilies.regular,
-    fontSize: 12.5,
+    fontSize: 11.5,
   },
   reviewValue: {
-    flex: 1,
-    fontFamily: fontFamilies.medium,
+    fontFamily: fontFamilies.semibold,
     fontSize: 13,
+    marginTop: 2,
   },
   change: {
     fontFamily: fontFamilies.semibold,
@@ -246,6 +242,8 @@ const styles = StyleSheet.create({
   },
   apply: {
     borderRadius: 12,
+    marginTop: 6,
+    marginBottom: 0,
   },
   couponNote: {
     fontFamily: fontFamilies.regular,

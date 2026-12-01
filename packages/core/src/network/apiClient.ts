@@ -21,6 +21,12 @@ declare module 'axios' {
     isConsoleParams?: boolean;
     /** Log the encrypted payload / params */
     isConsoleEncrypted?: boolean;
+    /**
+     * A bare 403 on this call is an answer, not an ended session: no "sign in
+     * again" notice. For a check every account makes whose refusal only means
+     * "not for you" (collector/Me under the backend's patient route list).
+     */
+    quietForbidden?: boolean;
   }
 }
 
@@ -339,6 +345,7 @@ apiClient.interceptors.response.use(
        */
       if (
         sentLogin(error?.config) &&
+        !error?.config?.quietForbidden &&
         isBareForbidden({ status: error?.response?.status, data: responseData })
       ) {
         noticeRevokedSession();

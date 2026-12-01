@@ -60,7 +60,15 @@ export const useLabOrderReschedule = (
 
   const loadSlots = useCallback(async () => {
     const registrationId = order?.patientRegistrationId ?? 0;
-    if (!visible || !date || !registrationId) return;
+    if (!visible || !date) return;
+    // No registration to ask for: the day cannot be read — say so (Retry, Save held), never
+    // fall back to the fixed windows, which the server refuses for a slot-based branch.
+    if (!registrationId) {
+      setSlots([]);
+      setClosed('');
+      setError('');
+      return;
+    }
     const read = ++readRef.current;
     setIsLoading(true);
     setError(null);

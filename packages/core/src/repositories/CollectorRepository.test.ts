@@ -9,7 +9,7 @@ const here = { lat: 23.81, lng: 90.37 };
 describe('CollectorRepository', () => {
   beforeEach(() => request.mockReset());
 
-  it('reads who the collector is, and says "not one" on a 404 only', async () => {
+  it('reads who the collector is, and says "not one" on a 404 or 403 only', async () => {
     request.mockResolvedValueOnce({ collectorId: 4, name: 'Md. Emdad Karim', zones: null, checklist: ['A', ''], onDuty: true });
     await expect(CollectorRepository.getMe()).resolves.toEqual({
       collectorId: 4,
@@ -22,6 +22,12 @@ describe('CollectorRepository', () => {
 
     request.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
     await expect(CollectorRepository.getMe()).resolves.toBeNull();
+
+    // A 403 (collector routes outside the backend's patient list) is "not for you" too — asked
+    // quietly, so a patient is never told their session ended.
+    request.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }));
+    await expect(CollectorRepository.getMe()).resolves.toBeNull();
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ quietForbidden: true }));
 
     // Offline or a server fault is no answer: it is thrown, not taken as "not a collector".
     request.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { status: undefined }));

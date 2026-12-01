@@ -1276,6 +1276,8 @@
       "closed": "Closed"
     },
     "slotsFailed": "Couldn't load the times for this day",
+    "areasLoading": "Loading the areas and charges…",
+    "areasFailed": "Couldn't load the areas and charges. Try again.",
     "trackWaiting": "Your collector is on the way. Their position shows here as soon as their phone shares it.",
     "trackEta": "Arriving in ~{{count}} min",
     "trackAway": "{{km}} km away",
@@ -1325,7 +1327,9 @@
     "missing": {
       "address": "Add your house and road",
       "phone": "Add a mobile number",
-      "zone": "Choose your area"
+      "zone": "Choose your area",
+      "areasLoading": "Loading the areas…",
+      "areasFailed": "The areas couldn't be loaded"
     },
     "readyForTime": "Ready to choose a time",
     "chooseTime": "Choose time",
@@ -1573,7 +1577,7 @@
     "loadFailed": "Couldn't load your jobs",
     "newJobs": "New jobs",
     "new": "NEW",
-    "newJob": "New job: {{who}}",
+    "newJob": "New job: {{who}}{{day}}",
     "assignedAt": "assigned {{time}}",
     "accept": "Accept",
     "reject": "Reject",
@@ -1604,6 +1608,7 @@
     "showMore": "Show all ({{count}})",
     "status": {
       "waitingDesk": "Waiting for desk",
+      "new": "New",
       "accepted": "Accepted",
       "onTheWay": "On the way",
       "collected": "Collected",

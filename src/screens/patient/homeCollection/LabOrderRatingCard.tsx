@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { LabOrder } from '@app/core';
@@ -23,7 +23,9 @@ export const LabOrderRatingCard = memo<LabOrderRatingCardProps>(function LabOrde
   return (
     <DetailCard>
       <Text style={[styles.title, { color: theme.colors.onSurface }]}>{t('homeCollection.rateTitle')}</Text>
-      <Stars value={viewModel?.rating ?? 0} size={30} onPick={viewModel.setRating} />
+      <View style={styles.stars}>
+        <Stars value={viewModel?.rating ?? 0} size={32} onPick={viewModel.setRating} />
+      </View>
       <CustomInput
         label={t('homeCollection.rateComment')}
         value={viewModel?.comment ?? ''}
@@ -54,12 +56,16 @@ export const LabOrderRatingCard = memo<LabOrderRatingCardProps>(function LabOrde
 
 const styles = StyleSheet.create({
   title: {
-    fontFamily: fontFamilies.semibold,
+    fontFamily: fontFamilies.bold,
     fontSize: 15,
-    marginBottom: 6,
+  },
+  // Centred, as the doctor-rating form has them.
+  stars: {
+    alignItems: 'center',
+    marginVertical: 10,
   },
   comment: {
-    marginTop: 8,
+    marginTop: 0,
   },
   button: {
     borderRadius: 12,

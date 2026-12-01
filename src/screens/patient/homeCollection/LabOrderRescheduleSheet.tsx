@@ -129,8 +129,10 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     marginTop: 1,
   },
+  // Capped, so a day with many slots scrolls instead of pushing the header off a small screen.
   body: {
     flexGrow: 0,
+    maxHeight: 460,
   },
   bodyContent: {
     gap: 14,

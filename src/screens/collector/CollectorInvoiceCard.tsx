@@ -88,16 +88,31 @@ export const CollectorInvoiceCard = memo<CollectorInvoiceCardProps>(function Col
           onPress={onSendSms}
           loading={smsBusy}
           disabled={disabled}
+          buttonColor={theme.colors.primaryContainer}
+          textColor={theme.colors.onPrimaryContainer}
           style={styles.wide}
         >
           {smsBusy ? t('collector.sending') : t('collector.sendSms')}
         </CustomButton>
         <View style={styles.row}>
-          <CustomButton mode="contained-tonal" onPress={onViewPdf} disabled={!invoiceUrl} style={styles.button}>
+          <CustomButton
+            mode="contained-tonal"
+            onPress={onViewPdf}
+            disabled={!invoiceUrl}
+            buttonColor={theme.colors.primaryContainer}
+            textColor={theme.colors.onPrimaryContainer}
+            style={styles.button}
+          >
             PDF
           </CustomButton>
           {whatsapp ? (
-            <CustomButton mode="contained-tonal" onPress={() => openLink(whatsapp)} style={styles.button}>
+            <CustomButton
+              mode="contained-tonal"
+              onPress={() => openLink(whatsapp)}
+              buttonColor={theme.colors.primaryContainer}
+              textColor={theme.colors.onPrimaryContainer}
+              style={styles.button}
+            >
               {t('collector.whatsapp')}
             </CustomButton>
           ) : null}
@@ -165,12 +180,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  // The gaps space the buttons: CustomButton's own 8 dp margins would double them.
   wide: {
     borderRadius: 12,
+    marginVertical: 0,
   },
   button: {
     flex: 1,
     borderRadius: 12,
+    marginVertical: 0,
   },
 });
 

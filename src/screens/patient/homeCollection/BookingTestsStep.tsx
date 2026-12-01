@@ -1,11 +1,12 @@
 import React, { memo, useCallback, useMemo } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { LabTestItem, formatTaka } from '@app/core';
-import { CustomButton, CustomSearchbar, fontFamilies } from '@app/ui';
+import { CustomSearchbar, fontFamilies } from '@app/ui';
 import FilterPills, { FilterPill } from '../reports/FilterPills';
+import RecordState from '../reports/RecordState';
 import type { NewLabOrderViewModel } from './useNewLabOrder';
 
 interface TestRowProps {
@@ -97,7 +98,6 @@ const TestRow = memo<TestRowProps>(function TestRow({ item, picked, onToggle }) 
 export const BookingTestsStep = memo<{ viewModel: NewLabOrderViewModel }>(function BookingTestsStep({ viewModel }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const muted = theme.colors.onSurfaceVariant;
   const { isPicked, toggle } = viewModel;
 
   const profilePills: FilterPill[] = useMemo(
@@ -111,6 +111,12 @@ export const BookingTestsStep = memo<{ viewModel: NewLabOrderViewModel }>(functi
 
   // Groups only when there are two or more, as on the portal; "All tests" clears it.
   const groups: (string | null)[] = (viewModel?.categories?.length ?? 0) >= 2 ? [null, ...(viewModel?.categories ?? [])] : [];
+  const groupPills: FilterPill[] = groups.map(group => ({
+    key: group ?? '',
+    label: group
+      ? (group?.toLowerCase?.() ?? '').replace(/(^|\s)\S/g, letter => letter.toUpperCase())
+      : t('homeCollection.allTests'),
+  }));
 
   const renderTest = useCallback(
     ({ item }: { item: LabTestItem }) => <TestRow item={item} picked={isPicked(item?.itemId ?? 0)} onToggle={toggle} />,
@@ -133,45 +139,28 @@ export const BookingTestsStep = memo<{ viewModel: NewLabOrderViewModel }>(functi
       ListHeaderComponent={
         <View style={styles.listHeader}>
           {profilePills.length > 1 ? (
-            <FilterPills
-              items={profilePills}
-              selected={String(viewModel?.activeReg ?? '')}
-              onSelect={key => viewModel.pickProfile(Number(key) || 0)}
-            />
+            <View style={styles.pills}>
+              <FilterPills
+                items={profilePills}
+                selected={String(viewModel?.activeReg ?? '')}
+                onSelect={key => viewModel.pickProfile(Number(key) || 0)}
+              />
+            </View>
           ) : null}
           <CustomSearchbar
             value={viewModel?.search ?? ''}
             onChangeText={text => viewModel.setSearch(text ?? '')}
             placeholder={t('homeCollection.searchTests')}
+            style={styles.search}
           />
-          {groups.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups}>
-              {groups.map(group => {
-                const active = (viewModel?.category ?? null) === group;
-                return (
-                  <Pressable
-                    key={group ?? 'all'}
-                    onPress={() => viewModel.setCategory(group)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.group,
-                      {
-                        backgroundColor: active ? theme.colors.primary : theme.colors.surface,
-                        borderColor: active ? theme.colors.primary : theme.colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.groupText, { color: active ? theme.colors.onPrimary : theme.colors.onSurface }]}
-                    >
-                      {group ? (group?.toLowerCase?.() ?? '').replace(/(^|\s)\S/g, letter => letter.toUpperCase()) : t('homeCollection.allTests')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+          {groupPills.length ? (
+            <View style={styles.pills}>
+              <FilterPills
+                items={groupPills}
+                selected={viewModel?.category ?? ''}
+                onSelect={key => viewModel.setCategory(key || null)}
+              />
+            </View>
           ) : null}
           {(viewModel?.picked?.length ?? 0) > 0 ? (
             <View style={styles.chips}>
@@ -181,6 +170,7 @@ export const BookingTestsStep = memo<{ viewModel: NewLabOrderViewModel }>(functi
                   onPress={() => viewModel.toggle(item)}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('homeCollection.remove')} ${item?.itemName ?? ''}`}
+                  hitSlop={{ top: 9, bottom: 9 }}
                   style={[styles.chip, { backgroundColor: theme.colors.primary }]}
                 >
                   <Text numberOfLines={1} style={[styles.chipText, { color: theme.colors.onPrimary }]}>
@@ -202,48 +192,37 @@ export const BookingTestsStep = memo<{ viewModel: NewLabOrderViewModel }>(functi
       }
       ListEmptyComponent={
         viewModel?.profilesError !== null && viewModel?.profilesError !== undefined ? (
-          <View style={styles.state}>
-            <Text style={[styles.stateText, { color: muted }]}>
-              {viewModel?.profilesError || t('homeCollection.profilesFailed')}
-            </Text>
-            <CustomButton mode="text" onPress={viewModel.retryProfiles}>
-              {t('common.retry')}
-            </CustomButton>
-          </View>
+          <RecordState
+            isError
+            title={viewModel?.profilesError || t('homeCollection.profilesFailed')}
+            actionLabel={t('common.retry')}
+            onAction={viewModel.retryProfiles}
+          />
         ) : viewModel?.hasNoProfile ? (
-          <View style={styles.state}>
-            <Icon name="account-alert-outline" size={28} color={muted} />
-            <Text style={[styles.stateText, { color: muted }]}>{t('homeCollection.noProfile')}</Text>
-          </View>
+          <RecordState icon="account-alert-outline" title={t('homeCollection.noProfile')} />
         ) : viewModel?.isCatalogueLoading || (!viewModel?.activeReg && !(viewModel?.profiles?.length ?? 0)) ? (
-          <View style={styles.state}>
-            <ActivityIndicator color={theme.colors.primary} />
-          </View>
+          <RecordState loading />
         ) : viewModel?.catalogueError !== null ? (
-          <View style={styles.state}>
-            <Text style={[styles.stateText, { color: muted }]}>
-              {viewModel?.catalogueError || t('homeCollection.testsFailed')}
-            </Text>
-            <CustomButton mode="text" onPress={viewModel.retryCatalogue}>
-              {t('common.retry')}
-            </CustomButton>
-          </View>
+          <RecordState
+            isError
+            title={viewModel?.catalogueError || t('homeCollection.testsFailed')}
+            actionLabel={t('common.retry')}
+            onAction={viewModel.retryCatalogue}
+          />
         ) : (
-          <View style={styles.state}>
-            <Icon name="magnify" size={28} color={muted} />
-            <Text style={[styles.stateText, { color: muted }]}>{t('homeCollection.noTestsMatch')}</Text>
-            {filtered ? (
-              <CustomButton
-                mode="text"
-                onPress={() => {
-                  viewModel.setSearch('');
-                  viewModel.setCategory(null);
-                }}
-              >
-                {t('homeCollection.showAllTests')}
-              </CustomButton>
-            ) : null}
-          </View>
+          <RecordState
+            icon="magnify"
+            title={t('homeCollection.noTestsMatch')}
+            actionLabel={filtered ? t('homeCollection.showAllTests') : undefined}
+            onAction={
+              filtered
+                ? () => {
+                    viewModel.setSearch('');
+                    viewModel.setCategory(null);
+                  }
+                : undefined
+            }
+          />
         )
       }
     />
@@ -263,19 +242,12 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 4,
   },
-  groups: {
-    gap: 6,
-    paddingVertical: 2,
+  // FilterPills pads its own 16; stepping over the list's gutter, the pills neither double it nor clip at it.
+  pills: {
+    marginHorizontal: -16,
   },
-  group: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  groupText: {
-    fontFamily: fontFamilies.medium,
-    fontSize: 12.5,
+  search: {
+    marginVertical: 0,
   },
   chips: {
     flexDirection: 'row',
@@ -290,7 +262,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingLeft: 11,
     paddingRight: 8,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
   chipText: {
     fontFamily: fontFamilies.medium,
@@ -341,17 +313,6 @@ const styles = StyleSheet.create({
   testPrice: {
     fontFamily: fontFamilies.bold,
     fontSize: 14,
-  },
-  state: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 36,
-    gap: 6,
-  },
-  stateText: {
-    fontFamily: fontFamilies.regular,
-    fontSize: 13,
-    textAlign: 'center',
   },
   more: {
     paddingVertical: 14,

@@ -287,6 +287,7 @@ export const LiveMap = memo<LiveMapProps>(function LiveMapView({
           <Pressable
             key={step}
             onPress={() => zoomBy(step)}
+            hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel={t(step > 0 ? 'map.zoomIn' : 'map.zoomOut')}
             style={[styles.zoomButton, { backgroundColor: theme.colors.surface }]}
@@ -303,6 +304,7 @@ export const LiveMap = memo<LiveMapProps>(function LiveMapView({
             <Pressable
               key={kind}
               onPress={() => setBase(kind)}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               style={[styles.baseButton, active && { backgroundColor: theme.colors.primaryContainer }]}
@@ -332,7 +334,7 @@ export const LiveMap = memo<LiveMapProps>(function LiveMapView({
 const styles = StyleSheet.create({
   box: {
     width: '100%',
-    borderRadius: 14,
+    borderRadius: 12,
     overflow: 'hidden',
   },
   marker: {
@@ -378,9 +380,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   zoomButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 3,
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
   baseToggle: {
     position: 'absolute',
     left: 10,
-    bottom: 22,
+    bottom: 34,
     flexDirection: 'row',
     borderRadius: 8,
     padding: 2,
@@ -406,7 +408,7 @@ const styles = StyleSheet.create({
   recenter: {
     position: 'absolute',
     right: 10,
-    bottom: 22,
+    bottom: 34,
     width: 40,
     height: 40,
     borderRadius: 20,

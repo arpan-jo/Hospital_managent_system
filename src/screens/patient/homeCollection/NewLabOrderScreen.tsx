@@ -83,7 +83,7 @@ export const NewLabOrderScreen = () => {
   }, [viewModel, navigation]);
 
   // Over the keyboard the bar needs no room for the gesture bar.
-  const footerBottom = isKeyboardOpen ? 10 : insets.bottom + 10;
+  const footerBottom = isKeyboardOpen ? 12 : insets.bottom + 12;
   const testCount = viewModel?.picked?.length ?? 0;
   const zone = viewModel?.zone ?? null;
   const addressStatus = viewModel?.addressMissing
@@ -102,8 +102,10 @@ export const NewLabOrderScreen = () => {
           onLeadingPress={goBack}
         />
 
-        {/* ── The four steps ── */}
-        <View style={styles.steps}>
+        {/* ── The four steps, on a surface strip so the ones not reached yet still show ── */}
+        <View
+          style={[styles.steps, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        >
           {STEP_KEYS.map((key, index) => {
             const number = index + 1;
             const reached = step >= number;
@@ -222,8 +224,12 @@ const styles = StyleSheet.create({
   steps: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepItem: {
     flexDirection: 'row',
@@ -257,7 +263,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   footerMain: {
@@ -274,6 +280,7 @@ const styles = StyleSheet.create({
   },
   footerButton: {
     borderRadius: 12,
+    marginVertical: 0,
   },
 });
 

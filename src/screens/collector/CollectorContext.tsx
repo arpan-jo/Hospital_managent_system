@@ -18,6 +18,7 @@ import {
   CollectorJobs,
   CollectorMe,
   CollectorRepository,
+  fromISODate,
   readLocation,
   useStores,
   watchLocation,
@@ -196,7 +197,15 @@ export const CollectorProvider = ({ children, onCollector }: CollectorProviderPr
         return ids.includes(id) && !known.has(id) && !listed.has(id);
       });
       if (!fresh) return;
-      toastStore.show(t('collector.newJob', { who: fresh?.patientName || fresh?.orderCode || '' }), 'info');
+      // "New job: Abir · Tue 2 Dec", as the portal says it — the day tells today's from next week's.
+      const visit = /^\d{4}-\d{2}-\d{2}/.test(fresh?.visitDate ?? '')
+        ? fromISODate(String(fresh?.visitDate).slice(0, 10))
+        : null;
+      const day =
+        visit && !Number.isNaN(visit.getTime())
+          ? ` · ${t(`days.${visit.getDay()}`)} ${visit.getDate()} ${t(`months.${visit.getMonth()}`)}`
+          : '';
+      toastStore.show(t('collector.newJob', { who: fresh?.patientName || fresh?.orderCode || '', day }), 'info');
       try {
         Vibration.vibrate(200);
       } catch {

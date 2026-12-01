@@ -41,7 +41,8 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
       showsVerticalScrollIndicator={false}
     >
       {/* ── The pin: the area and the address from the phone's position ── */}
-      <View style={[styles.locationCard, { backgroundColor: theme.colors.surface }]}>
+      {/* A card only around the map; the dashed button alone needs none. */}
+      <View style={[styles.location, pinned && [styles.locationCard, { backgroundColor: theme.colors.surface }]]}>
         {viewModel?.coords ? (
           <LiveMap
             points={[{ lat: viewModel.coords?.lat ?? 0, lng: viewModel.coords?.lng ?? 0, label: t('map.you'), tone: 'brand' }]}
@@ -84,6 +85,23 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
           </View>
         ) : null}
       </View>
+
+      {viewModel?.isSetupLoading ? (
+        <View style={styles.setupRow}>
+          <ActivityIndicator size={16} color={theme.colors.primary} />
+          <Text style={[styles.locateHint, { color: muted }]}>{t('homeCollection.areasLoading')}</Text>
+        </View>
+      ) : viewModel?.setupError !== null && viewModel?.setupError !== undefined ? (
+        <View style={[styles.locationNote, { backgroundColor: warnTint }]}>
+          <Icon name="map-marker-alert-outline" size={16} color={warnInk} />
+          <Text style={[styles.locationNoteText, { color: warnInk }]}>
+            {viewModel?.setupError || t('homeCollection.areasFailed')}
+          </Text>
+          <Pressable onPress={viewModel?.retrySetup} hitSlop={8} accessibilityRole="button">
+            <Text style={[styles.retryText, { color: theme.colors.primary }]}>{t('reports.tryAgain')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {viewModel?.hasZones ? (
         <View style={styles.block}>
@@ -138,6 +156,7 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
         leftIcon="home-outline"
         multiline
         numberOfLines={2}
+        compact
       />
       <CustomInput
         label={`${t('homeCollection.landmark')} (${t('homeCollection.optional')})`}
@@ -145,11 +164,14 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
         onChangeText={viewModel.setLandmark}
         placeholder={t('homeCollection.landmarkPlaceholder')}
         leftIcon="map-marker-radius-outline"
+        compact
       />
 
       <View style={styles.block}>
         <Text style={[styles.label, { color: theme.colors.onSurface }]}>{t('homeCollection.addressType')}</Text>
-        <View style={[styles.segment, { backgroundColor: theme.colors.surfaceVariant }]}>
+        <View
+          style={[styles.segment, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        >
           {ADDRESS_LABELS.map(label => {
             const active = viewModel?.addressLabel === label;
             return (
@@ -158,9 +180,9 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
                 onPress={() => viewModel.setAddressLabel(label)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                style={[styles.segmentItem, active && { backgroundColor: theme.colors.surface }]}
+                style={[styles.segmentItem, active && { backgroundColor: theme.colors.primaryContainer }]}
               >
-                <Text style={[styles.segmentText, { color: active ? theme.colors.primary : muted }]}>
+                <Text style={[styles.segmentText, { color: active ? theme.colors.onPrimaryContainer : muted }]}>
                   {t(`homeCollection.addressLabel.${label}`)}
                 </Text>
               </Pressable>
@@ -177,6 +199,7 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
         leftIcon="phone-outline"
         keyboardType="phone-pad"
         error={phone && !viewModel?.phoneOk ? phoneHint : undefined}
+        compact
       />
       {!phone ? <Text style={[styles.hint, { color: muted }]}>{phoneHint}</Text> : null}
     </ScrollView>
@@ -184,6 +207,16 @@ export const BookingAddressStep = memo<{ viewModel: NewLabOrderViewModel }>(func
 });
 
 const styles = StyleSheet.create({
+  setupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  retryText: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 13,
+  },
   flex: {
     flex: 1,
   },
@@ -236,6 +269,7 @@ const styles = StyleSheet.create({
   segment: {
     flexDirection: 'row',
     borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 4,
     gap: 4,
   },
@@ -249,15 +283,18 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 13,
   },
+  // The compact phone field keeps 3 below it and the form adds 12: -7 sets the hint 8 under the field.
   hint: {
     fontFamily: fontFamilies.regular,
     fontSize: 12,
-    marginTop: -4,
+    marginTop: -7,
+  },
+  location: {
+    gap: 8,
   },
   locationCard: {
     borderRadius: 16,
     padding: 12,
-    gap: 8,
   },
   locate: {
     flexDirection: 'row',

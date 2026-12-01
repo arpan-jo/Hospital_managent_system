@@ -34,6 +34,8 @@ export interface ApiRequestOptions<TData = any> {
   isConsoleParams?: boolean;
   /** Log the encrypted payload / params for this call (dev only) */
   isConsoleEncrypted?: boolean;
+  /** A bare 403 here is an answer, not an ended session (no "sign in again" notice). */
+  quietForbidden?: boolean;
 }
 
 export async function apiRequest<TResponse = any, TData = any>({
@@ -50,6 +52,7 @@ export async function apiRequest<TResponse = any, TData = any>({
   isConsole,
   isConsoleParams,
   isConsoleEncrypted,
+  quietForbidden,
 }: ApiRequestOptions<TData>): Promise<TResponse> {
   const config: AxiosRequestConfig = {
     url,
@@ -63,6 +66,10 @@ export async function apiRequest<TResponse = any, TData = any>({
     isConsoleParams,
     isConsoleEncrypted,
   };
+
+  if (quietForbidden) {
+    config.quietForbidden = true;
+  }
 
   // The call's own time first; a write without one gets the longer write time.
   const wait = timeout || (isWrite(method) ? WRITE_TIMEOUT_MS : undefined);

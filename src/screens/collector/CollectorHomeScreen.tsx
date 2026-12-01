@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler } from 'react-native';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { ActivityIndicator, Switch, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import { useFocusedStatusBar } from '../../hooks/useFocusedStatusBar';
 import { useMonthNames } from '../../hooks/useMonthNames';
 import type { CollectorStackParamList, CollectorTab } from '../../navigation/CollectorStackNavigator';
 import type { DrawerParamList } from '../../navigation/DrawerNavigator';
+import RecordState from '../patient/reports/RecordState';
 import { formatRecordTime } from '../patient/reports/reportsUi';
 import { useCollector } from './CollectorContext';
 import { NewJobCard, OpenJobCard } from './CollectorJobCards';
@@ -154,7 +155,8 @@ export const CollectorHomeScreen = () => {
     if (result) setConfirmingHandover(false);
   }, [actions]);
 
-  const initials = (me?.name ?? '?')
+  // The mapped name is '' (never null) when the record has none: '?' then, not an empty circle.
+  const initials = (me?.name || '?')
     .split(/\s+/)
     .filter(Boolean)
     .map(word => word.charAt(0))
@@ -180,7 +182,8 @@ export const CollectorHomeScreen = () => {
         onValueChange={value => {
           actions.setDuty(value);
         }}
-        disabled={actions.isBusy('duty')}
+        // Any step out (here or on a job screen) holds the switch: one step at a time.
+        disabled={actions.isBusy()}
         color={doneInk}
       />
     </View>
@@ -199,6 +202,7 @@ export const CollectorHomeScreen = () => {
               months={months}
               distance={distanceText(here, job)}
               busy={actions.isBusy(undefined, job?.orderId)}
+              disabled={actions.isBusy()}
               onAccept={actions.accept}
               onReject={actions.reject}
             />
@@ -359,10 +363,17 @@ export const CollectorHomeScreen = () => {
                   .join(' · ')}
               </Text>
             </View>
+            {/* The round button of the jobs list: a full-size one cut the address off. */}
             {directionsUrl(job, here) ? (
-              <CustomButton mode="contained-tonal" icon="navigation-variant-outline" onPress={() => openLink(directionsUrl(job, here))}>
-                {t('collector.navigate')}
-              </CustomButton>
+              <Pressable
+                onPress={() => openLink(directionsUrl(job, here))}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t('collector.navigate')}
+                style={[styles.iconButton, { backgroundColor: theme.colors.primaryContainer }]}
+              >
+                <Icon name="navigation-variant-outline" size={18} color={theme.colors.primary} />
+              </Pressable>
             ) : null}
           </Pressable>
         ))
@@ -445,7 +456,12 @@ export const CollectorHomeScreen = () => {
           ].map(stat => (
             <View key={stat.key} style={[styles.stat, { borderColor: theme.colors.outlineVariant }]}>
               <Text style={[styles.statValue, { color: theme.colors.onSurface }]}>{stat.value}</Text>
-              <Text numberOfLines={1} style={[styles.statLabel, { color: muted }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={[styles.statLabel, { color: muted }]}
+              >
                 {stat.label}
               </Text>
             </View>
@@ -552,7 +568,13 @@ export const CollectorHomeScreen = () => {
                 >
                   {stat.value}
                 </Text>
-                <Text numberOfLines={1} style={[styles.statLabel, { color: muted }]}>
+                {/* "Cash in hand" shrinks a little to fit a narrow phone, not cut short. */}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  style={[styles.statLabel, { color: muted }]}
+                >
                   {stat.label}
                 </Text>
               </Pressable>
@@ -560,8 +582,10 @@ export const CollectorHomeScreen = () => {
           </View>
         </View>
 
-        {/* ── The tabs ── */}
-        <View style={[styles.tabs, { backgroundColor: theme.colors.surfaceVariant }]}>
+        {/* ── The tabs, as the app's page tabs: the open one filled with the brand colour ── */}
+        <View
+          style={[styles.tabs, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+        >
           {TABS.map(item => {
             const active = tab === item.key;
             return (
@@ -570,10 +594,10 @@ export const CollectorHomeScreen = () => {
                 onPress={() => setTab(item.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                style={[styles.tab, active && { backgroundColor: theme.colors.surface }]}
+                style={[styles.tab, active && { backgroundColor: theme.colors.primary }]}
               >
-                <Icon name={item.icon} size={16} color={active ? theme.colors.primary : muted} />
-                <Text numberOfLines={1} style={[styles.tabText, { color: active ? theme.colors.primary : muted }]}>
+                <Icon name={item.icon} size={16} color={active ? theme.colors.onPrimary : muted} />
+                <Text numberOfLines={1} style={[styles.tabText, { color: active ? theme.colors.onPrimary : muted }]}>
                   {t(item.labelKey)}
                 </Text>
                 {item.key === 'handover' && handover.orders > 0 ? (
@@ -587,16 +611,14 @@ export const CollectorHomeScreen = () => {
         </View>
 
         {viewModel?.isLoading && !data ? (
-          <View style={styles.state}>
-            <ActivityIndicator color={theme.colors.primary} />
-          </View>
+          <RecordState loading />
         ) : viewModel?.error !== null && !data ? (
-          <View style={styles.state}>
-            <Text style={[styles.hint, { color: muted }]}>{viewModel?.error || t('collector.loadFailed')}</Text>
-            <CustomButton mode="text" onPress={viewModel.retry}>
-              {t('common.retry')}
-            </CustomButton>
-          </View>
+          <RecordState
+            isError
+            title={viewModel?.error || t('collector.loadFailed')}
+            actionLabel={t('common.retry')}
+            onAction={viewModel.retry}
+          />
         ) : tab === 'jobs' ? (
           jobsTab
         ) : tab === 'route' ? (
@@ -609,6 +631,15 @@ export const CollectorHomeScreen = () => {
       </ScrollView>
     </SafeAreaView>
   );
+};
+
+/** The lift of the app's cards (the record screens' DetailCard). */
+const cardShadow: ViewStyle = {
+  elevation: 1,
+  shadowColor: '#0B1030',
+  shadowOpacity: 0.06,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 2 },
 };
 
 const styles = StyleSheet.create({
@@ -624,9 +655,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   hero: {
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 14,
     gap: 10,
+    ...cardShadow,
   },
   heroTop: {
     flexDirection: 'row',
@@ -681,6 +713,7 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 4,
     gap: 4,
   },
@@ -688,7 +721,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     borderRadius: 10,
-    paddingVertical: 7,
+    paddingVertical: 8,
     gap: 2,
   },
   tabText: {
@@ -750,6 +783,7 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 16,
     padding: 14,
+    ...cardShadow,
   },
   emptyIcon: {
     width: 38,
@@ -775,8 +809,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 12,
+    ...cardShadow,
+  },
+  /** The 38 dp round button of the jobs list's rows. */
+  iconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   routeName: {
     fontFamily: fontFamilies.semibold,
@@ -799,6 +842,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     gap: 6,
+    ...cardShadow,
   },
   cashAmount: {
     fontFamily: fontFamilies.bold,
@@ -807,11 +851,6 @@ const styles = StyleSheet.create({
   handoverButton: {
     borderRadius: 12,
     marginTop: 6,
-  },
-  state: {
-    alignItems: 'center',
-    paddingVertical: 32,
-    gap: 6,
   },
 });
 

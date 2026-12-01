@@ -98,6 +98,15 @@ describe('apiClient on a bare 403 — a session ended elsewhere', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it('asks nothing for a call that takes a bare 403 as its answer (collector/Me for a patient)', async () => {
+    mockStore.authStore.authToken = 'token-f';
+    const quiet = answer(403);
+    (quiet.config as any).quietForbidden = true;
+    await expect(onError(quiet)).rejects.toMatchObject({ status: 403 });
+
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it('asks nothing for a call sent without a login, or when nobody is signed in', async () => {
     mockStore.authStore.authToken = 'token-e';
     await expect(onError(answer(403, null, false))).rejects.toBeTruthy();

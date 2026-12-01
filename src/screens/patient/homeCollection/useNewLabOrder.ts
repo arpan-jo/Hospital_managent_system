@@ -123,6 +123,12 @@ export const useNewLabOrder = () => {
   const [isSlotsLoading, setIsSlotsLoading] = useState(false);
   /** Null once read; the server's words ('' for none) when the day could not be read. */
   const [slotsError, setSlotsError] = useState<string | null>(null);
+  /** The hospital's areas and charge are being read. */
+  const [isSetupLoading, setIsSetupLoading] = useState(false);
+  /** Null once the areas and charge are known; the server's words ('' for none) when they could not be read. */
+  const [setupError, setSetupError] = useState<string | null>(null);
+  /** Bumped by Retry to read them again. */
+  const [setupTry, setSetupTry] = useState(0);
   const [skippedToday, setSkippedToday] = useState(false);
 
   // ── Review ──
@@ -241,33 +247,49 @@ export const useNewLabOrder = () => {
     loadTests();
   }, [loadTests]);
 
-  // The hospital's groups, charge and areas belong to the profile's hospital.
-  // A failed read leaves them empty, as the portal does: no groups, one charge, no areas.
+  // The hospital's groups, charge and areas belong to the profile's hospital. A failed read of
+  // the groups only hides the chips. The areas and the charge decide where and what is booked: a
+  // failed read is said, with a retry, and the address step waits — an order must not go out with
+  // no area or a "free" charge just because the network dropped (the slots are read the same way).
+  // A 404 is an older backend with no areas, as the portal takes it: one branch charge, no areas.
   useEffect(() => {
     if (!activeReg) return;
     let isCurrent = true;
     setCategories([]);
     setBranchFee(0);
     setZones([]);
+    setIsSetupLoading(true);
+    setSetupError(null);
     LabOrderRepository.getTestCategories(activeReg)
       .then(rows => {
         if (isCurrent && isMountedRef.current) setCategories(rows ?? []);
       })
       .catch((e: any) => console.log('getTestCategories error ==>', e?.message));
-    LabOrderRepository.getInfo(activeReg)
-      .then(info => {
-        if (isCurrent && isMountedRef.current) setBranchFee(info?.fee ?? 0);
-      })
-      .catch((e: any) => console.log('getHomeCollectionInfo error ==>', e?.message));
-    LabOrderRepository.getZones(activeReg)
-      .then(rows => {
-        if (isCurrent && isMountedRef.current) setZones(rows ?? []);
-      })
-      .catch((e: any) => console.log('getHomeCollectionZones error ==>', e?.message));
+    const info = LabOrderRepository.getInfo(activeReg)
+      .then(answer => ({ fee: answer?.fee ?? 0, error: null as any }))
+      .catch((e: any) => {
+        console.log('getHomeCollectionInfo error ==>', e?.message);
+        return { fee: 0, error: e?.status === 404 ? null : e ?? {} };
+      });
+    const areas = LabOrderRepository.getZones(activeReg)
+      .then(rows => ({ rows: rows ?? [], error: null as any }))
+      .catch((e: any) => {
+        console.log('getHomeCollectionZones error ==>', e?.message);
+        return { rows: [] as HomeCollectionZone[], error: e?.status === 404 ? null : e ?? {} };
+      });
+    Promise.all([info, areas]).then(([charge, zoneList]) => {
+      if (!isCurrent || !isMountedRef.current) return;
+      setBranchFee(charge?.fee ?? 0);
+      setZones(zoneList?.rows ?? []);
+      // The branch charge only counts where there are no areas.
+      const failed = zoneList?.error ?? ((zoneList?.rows?.length ?? 0) === 0 ? charge?.error : null);
+      setSetupError(failed ? serverMessageOf(failed) ?? '' : null);
+      setIsSetupLoading(false);
+    });
     return () => {
       isCurrent = false;
     };
-  }, [activeReg]);
+  }, [activeReg, setupTry]);
 
   // The collector's number starts as the profile's mobile; the patient can change it.
   const profilePhone = activeProfile?.phone ?? '';
@@ -468,9 +490,13 @@ export const useNewLabOrder = () => {
     ? 'homeCollection.missing.address'
     : !phoneOk
       ? 'homeCollection.missing.phone'
-      : hasZones && !zone
-        ? 'homeCollection.missing.zone'
-        : null;
+      : isSetupLoading
+        ? 'homeCollection.missing.areasLoading'
+        : setupError !== null
+          ? 'homeCollection.missing.areasFailed'
+          : hasZones && !zone
+            ? 'homeCollection.missing.zone'
+            : null;
   const canContinueTests = (picked?.length ?? 0) > 0;
   const canContinueAddress = addressMissing === null && (!hasZones || zone?.status === 'active');
   const canContinueTime =
@@ -598,6 +624,9 @@ export const useNewLabOrder = () => {
     setFixedWindow,
     isSlotsLoading,
     slotsError,
+    isSetupLoading,
+    setupError,
+    retrySetup: () => setSetupTry(previous => previous + 1),
     retrySlots: loadSlots,
     whenLabel,
     fastingTests,

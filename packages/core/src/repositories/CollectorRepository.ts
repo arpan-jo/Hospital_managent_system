@@ -210,14 +210,21 @@ export const CollectorRepository = {
   /** `GET Me` — this login as a collector; null when it is not one (404). Any other failure is thrown. */
   getMe: async (): Promise<CollectorMe | null> => {
     try {
-      const response = await apiRequest<any>({ url: `${ENDPOINTS.collector}/Me`, method: 'GET', baseUrl: API_URL });
+      // Every signed-in account asks this. A 403 (the route outside the backend's patient route
+      // list) means "not for you", as on the portal, never "your session ended".
+      const response = await apiRequest<any>({
+        url: `${ENDPOINTS.collector}/Me`,
+        method: 'GET',
+        baseUrl: API_URL,
+        quietForbidden: true,
+      });
       const me = toCollectorMe(response);
       // Only a 404 says "not a collector". A 200 that is not a collector (a Wi-Fi login page, a
       // body that could not be read) is a failed read — tried again, never a sign-out of the mode.
       if (me.collectorId > 0) return me;
       throw new Error('Unexpected collector Me response');
     } catch (error: any) {
-      if (error?.status === 404) return null;
+      if (error?.status === 404 || error?.status === 403) return null;
       throw error;
     }
   },

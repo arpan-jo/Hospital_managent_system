@@ -157,6 +157,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     padding: 12,
+    elevation: 2,
+    shadowColor: '#0B1030',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   badge: {
     width: 46,

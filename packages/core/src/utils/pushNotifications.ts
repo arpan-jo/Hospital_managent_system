@@ -123,11 +123,29 @@ export const unregisterPushDevice = async (authToken?: string | null): Promise<v
   const fcmToken = storage?.getString?.(TOKEN_KEY);
   if (!fcmToken) return;
   storage?.remove?.(TOKEN_KEY);
-  if (!authToken) return;
+  let told = false;
+  if (authToken) {
+    try {
+      await NotificationRepository.removeDevice(fcmToken, authToken);
+      told = true;
+    } catch (error: any) {
+      console.log('unregisterPushDevice error ==>', error?.message);
+    }
+  }
+  // The backend could not be told (the login had already ended elsewhere): the token itself is
+  // dropped, so FCM refuses the next push to it and the backend forgets this phone — a signed-out
+  // phone must not keep showing the account's pushes (a doctor's reply, say). Signing in again
+  // makes a new token.
+  if (!told) await dropPushToken();
+};
+
+const dropPushToken = async (): Promise<void> => {
+  const push = loadMessaging();
+  if (!push) return;
   try {
-    await NotificationRepository.removeDevice(fcmToken, authToken);
+    await push.lib.deleteToken?.(push.messaging);
   } catch (error: any) {
-    console.log('unregisterPushDevice error ==>', error?.message);
+    console.log('dropPushToken error ==>', error?.message);
   }
 };
 

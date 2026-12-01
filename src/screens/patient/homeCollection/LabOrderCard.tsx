@@ -107,7 +107,7 @@ export const LabOrderCard = memo<LabOrderCardProps>(function LabOrderCard({ orde
             {orderTitle(order) || t('homeCollection.prescriptionOrder')}
           </Text>
           {meta ? (
-            <Text numberOfLines={2} style={[styles.meta, { color: muted }]}>
+            <Text numberOfLines={3} style={[styles.meta, { color: muted }]}>
               {meta}
             </Text>
           ) : null}
@@ -115,7 +115,7 @@ export const LabOrderCard = memo<LabOrderCardProps>(function LabOrderCard({ orde
             <View style={styles.collector}>
               <Icon name="account-check-outline" size={13} color={done} />
               <Text numberOfLines={1} style={[styles.collectorText, { color: done }]}>
-                {[order?.collectorName, formatRecordDateTime(order?.scheduledAt, months)].filter(Boolean).join(' · ')}
+                {order?.collectorName}
               </Text>
             </View>
           ) : null}
@@ -160,6 +160,11 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 18,
     padding: 14,
+    elevation: 2,
+    shadowColor: '#0B1030',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   live: {
     flexDirection: 'row',
@@ -190,7 +195,7 @@ const styles = StyleSheet.create({
   icon: {
     width: 46,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

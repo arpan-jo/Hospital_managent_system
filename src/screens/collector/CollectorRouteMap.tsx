@@ -128,9 +128,10 @@ export const CollectorRouteMap = memo<{ job: CollectorJob; here: LatLng | null; 
           </View>
         ) : null}
       </View>
+      {/* The figures above a full-width button: beside it, "km away · by road" was squeezed onto 2–3 lines. */}
       <View style={styles.foot}>
         {route?.km !== null && route?.km !== undefined ? (
-          <View style={styles.flex}>
+          <View>
             <Text style={[styles.mins, { color: theme.colors.onSurface }]}>
               {t('collector.minutesShort', { count: route?.mins ?? 1 })}
             </Text>
@@ -144,12 +145,19 @@ export const CollectorRouteMap = memo<{ job: CollectorJob; here: LatLng | null; 
             ) : null}
           </View>
         ) : (
-          <Text style={[styles.meta, styles.flex, { color: muted }]}>
+          <Text style={[styles.meta, { color: muted }]}>
             {route?.home ? t('collector.findingPosition') : t('collector.noPatientPin')}
           </Text>
         )}
         {mapsUrl ? (
-          <CustomButton mode="contained-tonal" icon="google-maps" onPress={() => openLink(mapsUrl)}>
+          <CustomButton
+            mode="contained-tonal"
+            icon="google-maps"
+            onPress={() => openLink(mapsUrl)}
+            buttonColor={theme.colors.primaryContainer}
+            textColor={theme.colors.onPrimaryContainer}
+            style={styles.mapsButton}
+          >
             {t('collector.openGoogleMaps')}
           </CustomButton>
         ) : null}
@@ -159,9 +167,6 @@ export const CollectorRouteMap = memo<{ job: CollectorJob; here: LatLng | null; 
 });
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   overlay: {
     position: 'absolute',
     top: 10,
@@ -178,11 +183,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   foot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 10,
-    marginTop: 10,
+    marginTop: 12,
+  },
+  mapsButton: {
+    borderRadius: 12,
+    marginVertical: 0,
   },
   mins: {
     fontFamily: fontFamilies.bold,

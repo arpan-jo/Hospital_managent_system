@@ -1,5 +1,5 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, View } from 'react-native';
+import { Keyboard, Platform, StatusBar, View } from 'react-native';
 
 /**
  * How much of a view the soft keyboard covers — 0 while it is hidden, or while
@@ -30,7 +30,12 @@ export const useKeyboardOverlap = (ref: RefObject<View | null>) => {
     if (!node?.measureInWindow) return;
     node.measureInWindow((_x, y, _width, height) => {
       if (keyboardTopRef.current === null) return;
-      const covered = Math.round((y ?? 0) + (height ?? 0) - keyboardTop);
+      // Android's measureInWindow counts from under the status bar (it takes off the visible
+      // frame's top) while the keyboard's top comes on the whole screen: both on the screen, or
+      // a pinned bar ends a status bar's height (~45 dp) under the keyboard. Measured 2026-12-01:
+      // y 0, height 869.3, keyboard top 577.9, status bar 44.95 on a 914.3 dp screen.
+      const fromScreenTop = Platform.OS === 'android' ? StatusBar?.currentHeight ?? 0 : 0;
+      const covered = Math.round((y ?? 0) + fromScreenTop + (height ?? 0) - keyboardTop);
       setOverlap(Number.isFinite(covered) && covered > 0 ? covered : 0);
     });
   }, [ref]);

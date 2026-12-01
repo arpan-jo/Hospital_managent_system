@@ -77,6 +77,8 @@ describe('tracking', () => {
   it('reads a server time as Dhaka time whatever the phone is set to', () => {
     expect(bdInstant('2026-11-30T10:05:00')).toBe(Date.UTC(2026, 10, 30, 4, 5, 0));
     expect(bdInstant('2026-11-30T04:05:00Z')).toBe(Date.UTC(2026, 10, 30, 4, 5, 0));
+    // .NET's seven fraction digits: read to the millisecond.
+    expect(bdInstant('2026-11-30T10:05:00.1263996')).toBe(Date.UTC(2026, 10, 30, 4, 5, 0, 126));
     expect(Number.isNaN(bdInstant(''))).toBe(true);
   });
 

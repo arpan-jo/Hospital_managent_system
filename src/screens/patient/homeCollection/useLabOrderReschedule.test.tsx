@@ -85,6 +85,13 @@ describe('useLabOrderReschedule', () => {
     expect(mockRepo.getSlots).toHaveBeenLastCalledWith(2313, '2026-12-02', 4);
   });
 
+  it('without a registration to ask for, says the day could not be read — never the fixed windows', async () => {
+    await mount(order({ patientRegistrationId: 0 }));
+    expect(mockRepo.getSlots).not.toHaveBeenCalled();
+    expect(viewModel.error).toBe('');
+    expect(viewModel.slots).toEqual([]);
+  });
+
   it('opens on today when the order day is out of reach', async () => {
     mockRepo.getSlots.mockResolvedValue({ closed: '', slots: [] });
     await mount(order({ preferredDate: '2026-12-20' }));

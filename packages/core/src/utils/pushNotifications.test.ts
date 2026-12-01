@@ -29,6 +29,7 @@ jest.mock('@notifee/react-native', () => ({
 const mockMessaging = {
   getMessaging: jest.fn(() => ({})),
   getToken: jest.fn(async () => 'fcm-token-1'),
+  deleteToken: jest.fn(async () => undefined),
   onTokenRefresh: jest.fn(() => () => {}),
   onMessage: jest.fn(() => () => {}),
   onNotificationOpenedApp: jest.fn(() => () => {}),
@@ -72,6 +73,18 @@ test('register sends the token; Logout takes the same one back with the old logi
   // Once only: nothing left to take back.
   await unregisterPushDevice('jwt-1');
   expect(repo.removeDevice).toHaveBeenCalledTimes(1);
+});
+
+test('a Logout the backend refuses (the login already ended) drops the token itself', async () => {
+  await registerPushDevice();
+  repo.removeDevice.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }));
+  await unregisterPushDevice('jwt-1');
+  expect(mockMessaging.deleteToken).toHaveBeenCalledTimes(1);
+
+  // Told the backend: the token stays for the next sign-in.
+  await registerPushDevice();
+  await unregisterPushDevice('jwt-2');
+  expect(mockMessaging.deleteToken).toHaveBeenCalledTimes(1);
 });
 
 test('a failed register keeps nothing for Logout to remove', async () => {

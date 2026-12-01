@@ -243,9 +243,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  // A fixed half (as the appointment reschedule sheet has it): a lone slot, or the odd last one, keeps its size.
   slot: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    width: '48.5%',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 12,

@@ -6,7 +6,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { formatLongDate } from '@app/core';
 import { CustomButton, fontFamilies } from '@app/ui';
 import { useMonthNames } from '../../../hooks/useMonthNames';
-import { DetailFacts } from '../reports/RecordDetail';
+import { DetailCard, DetailFacts, DetailHeading } from '../reports/RecordDetail';
 import { rescheduleDays } from './labOrderUi';
 import { DayStrip, FixedWindows, SlotGrid } from './SlotPicker';
 import type { NewLabOrderViewModel } from './useNewLabOrder';
@@ -59,19 +59,19 @@ export const BookingTimeStep = memo<{ viewModel: NewLabOrderViewModel }>(functio
         <FixedWindows value={viewModel?.fixedWindow ?? ''} onPick={viewModel.setFixedWindow} />
       )}
 
-      <View style={[styles.summary, { backgroundColor: theme.colors.surface }]}>
-        <Text style={[styles.summaryTitle, { color: theme.colors.onSurface }]}>{t('homeCollection.visitSummary')}</Text>
+      <DetailCard>
+        <DetailHeading icon="clipboard-text-outline">{t('homeCollection.visitSummary')}</DetailHeading>
         <DetailFacts
           facts={[
             { label: t('homeCollection.patient'), value: viewModel?.activeProfile?.fullName },
             { label: t('homeCollection.date'), value: viewModel?.date ? formatLongDate(viewModel?.date, months) : '' },
             { label: t('homeCollection.time'), value: viewModel?.whenLabel || '—' },
             { label: t('homeCollection.area'), value: viewModel?.zone?.zoneName },
-            { label: t('homeCollection.address'), value: viewModel?.address },
+            { label: t('homeCollection.address'), value: viewModel?.address, wide: true },
             { label: t('homeCollection.tests'), value: t('homeCollection.testCount', { count: testCount }) },
           ]}
         />
-      </View>
+      </DetailCard>
 
       {fasting.length ? (
         <View style={[styles.fasting, { backgroundColor: warnTint }]}>
@@ -124,15 +124,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fontFamilies.regular,
     fontSize: 13,
-  },
-  summary: {
-    borderRadius: 16,
-    padding: 14,
-    gap: 8,
-  },
-  summaryTitle: {
-    fontFamily: fontFamilies.semibold,
-    fontSize: 14,
   },
   fasting: {
     flexDirection: 'row',

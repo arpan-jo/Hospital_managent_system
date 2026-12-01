@@ -1,6 +1,7 @@
 import { CollectorJob, CollectorJobs } from '@app/core';
 import {
   alertIds,
+  collectorStatusLabel,
   ageOf,
   cashProblem,
   checklistFor,
@@ -102,6 +103,11 @@ describe("the collector's day", () => {
     expect(done.earlier.map(row => row.orderId)).toEqual([10]);
   });
 
+  it('calls a job given to me but not accepted "New", never "Accepted"', () => {
+    expect(collectorStatusLabel(job({ status: 'assigned', acceptedAt: '' }), t)).toBe('new');
+    expect(collectorStatusLabel(job({ status: 'assigned', acceptedAt: '2026-12-01T10:00:00' }), t)).toBe('accepted');
+  });
+
   it('counts for the alert what the portal counts: not accepted, requested or confirmed, open', () => {
     expect(alertIds(data).sort()).toEqual([3, 4, 9]);
   });
@@ -136,6 +142,8 @@ describe('at the door', () => {
     expect(cashProblem(order, '400')).toBe('below');
     expect(cashProblem(order, '500')).toBeNull();
     expect(cashProblem({ ...order, billCode: 'B-1' }, '')).toBeNull();
+    // A draft bill the desk linked: no code yet, but billed all the same — no cash is asked.
+    expect(cashProblem({ ...order, billPublicId: '7f3c2a10-0000-4000-8000-000000000001' }, '')).toBeNull();
   });
 });
 

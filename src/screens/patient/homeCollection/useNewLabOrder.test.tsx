@@ -276,6 +276,35 @@ describe('useNewLabOrder — the charge and the address', () => {
     expect(viewModel.canContinueAddress).toBe(true);
   });
 
+  it('holds the address step while the areas cannot be read, and reads them again on retry', async () => {
+    mockRepos.getZones
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { status: undefined }))
+      .mockResolvedValue([mirpur]);
+    mockServerMessage.mockReturnValue('Server busy, try again.');
+    await mount();
+    await settle(() => viewModel.setAddress('House 6, Road 2'));
+    // No "no areas, branch charge" by mistake: the step says why it waits.
+    expect(viewModel.setupError).toBe('Server busy, try again.');
+    expect(viewModel.hasZones).toBe(false);
+    expect(viewModel.addressMissing).toBe('homeCollection.missing.areasFailed');
+    expect(viewModel.canContinueAddress).toBe(false);
+
+    await settle(() => viewModel.retrySetup());
+    expect(viewModel.setupError).toBeNull();
+    expect(viewModel.hasZones).toBe(true);
+    expect(viewModel.addressMissing).toBe('homeCollection.missing.zone');
+  });
+
+  it('takes a 404 for the areas as an older backend with none, as the portal does', async () => {
+    mockRepos.getZones.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }));
+    await mount();
+    await settle(() => viewModel.setAddress('House 6, Road 2'));
+    expect(viewModel.setupError).toBeNull();
+    expect(viewModel.hasZones).toBe(false);
+    expect(viewModel.addressMissing).toBeNull();
+    expect(viewModel.canContinueAddress).toBe(true);
+  });
+
   it('keeps each field within what the server stores', async () => {
     await mount();
     await settle(() => viewModel.setLandmark('x'.repeat(250)));

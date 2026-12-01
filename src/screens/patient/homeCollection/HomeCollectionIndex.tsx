@@ -278,6 +278,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 14,
     paddingBottom: 4,
+    elevation: 1,
+    shadowColor: '#0B1030',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   stepRow: {
     flexDirection: 'row',

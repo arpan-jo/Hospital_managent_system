@@ -9,6 +9,7 @@ import { fontFamilies } from '@app/ui';
 import ScreenHeader from '../../../components/ScreenHeader';
 import { TAB_BAR_CLEARANCE } from '../../../navigation/tabBarLayout';
 import { useFocusedStatusBar } from '../../../hooks/useFocusedStatusBar';
+import { useKeyboardOverlap } from '../../../hooks/useKeyboardOverlap';
 import RecordState from './RecordState';
 
 /** One record read in full by its id; a failure keeps the server's words ('' when none). */
@@ -87,6 +88,13 @@ interface RecordDetailScreenProps {
   onRefresh: () => void;
   /** An action at the right of the header — a button, say. */
   headerRight?: ReactNode;
+  /**
+   * Room under the last card. The default leaves room for the tab bar; a screen
+   * opened from the drawer (no tab bar) passes `insets.bottom + 24`.
+   */
+  bottomPadding?: number;
+  /** The screen's main action, pinned under the scroll (above the keyboard) once the record is read. */
+  footer?: ReactNode;
   children?: ReactNode;
 }
 
@@ -101,47 +109,73 @@ export const RecordDetailScreen = ({
   onRetry,
   onRefresh,
   headerRight,
+  bottomPadding,
+  footer,
   children,
 }: RecordDetailScreenProps) => {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   useFocusedStatusBar(theme.dark ? 'light-content' : 'dark-content');
+  // The keyboard covers the window's bottom on Android 15+ (edge to edge): the frame moves up by
+  // the part it covers, so a field being typed in, and a pinned footer, stay in view.
+  const rootRef = useRef<View>(null);
+  const { overlap, isKeyboardOpen, remeasure } = useKeyboardOverlap(rootRef);
+  const showFooter = !!footer && !isLoading && error === null;
+  const scrollBottom = isKeyboardOpen ? 24 : showFooter ? 16 : bottomPadding ?? insets.bottom + TAB_BAR_CLEARANCE;
+  const footerBottom = isKeyboardOpen ? 12 : insets.bottom + 12;
 
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
-      <ScreenHeader title={title} subtitle={subtitle} leading="back" right={headerRight} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + TAB_BAR_CLEARANCE }]}
-        refreshControl={
-          error === null && !isLoading ? (
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={onRefresh}
-              colors={[theme.colors.primary]}
-              tintColor={theme.colors.primary}
+      <View ref={rootRef} onLayout={remeasure} style={[styles.container, { paddingBottom: overlap }]}>
+        <ScreenHeader title={title} subtitle={subtitle} leading="back" right={headerRight} />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, { paddingBottom: scrollBottom }]}
+          refreshControl={
+            error === null && !isLoading ? (
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={onRefresh}
+                colors={[theme.colors.primary]}
+                tintColor={theme.colors.primary}
+              />
+            ) : undefined
+          }
+        >
+          {isLoading ? (
+            <RecordState loading />
+          ) : error !== null ? (
+            <RecordState
+              isError
+              title={errorFallback}
+              hint={error || undefined}
+              actionLabel={t('reports.tryAgain')}
+              onAction={onRetry}
             />
-          ) : undefined
-        }
-      >
-        {isLoading ? (
-          <RecordState loading />
-        ) : error !== null ? (
-          <RecordState
-            isError
-            title={errorFallback}
-            hint={error || undefined}
-            actionLabel={t('reports.tryAgain')}
-            onAction={onRetry}
-          />
-        ) : (
-          children
-        )}
-      </ScrollView>
+          ) : (
+            children
+          )}
+        </ScrollView>
+        {showFooter ? (
+          <View
+            style={[
+              styles.footer,
+              {
+                backgroundColor: theme.colors.surface,
+                borderTopColor: theme.colors.outlineVariant,
+                paddingBottom: footerBottom,
+              },
+            ]}
+          >
+            {footer}
+          </View>
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 };
@@ -163,15 +197,18 @@ export const DetailHeading = ({ icon, children }: { icon?: string; children: Rea
   );
 };
 
-/** Label / value pairs two to a row; a pair without a value is left out, and so is the grid when none has one. */
-export const DetailFacts = ({ facts }: { facts: { label: string; value?: string | null }[] }) => {
+/**
+ * Label / value pairs two to a row; a pair without a value is left out, and so is the grid when
+ * none has one. A `wide` pair (an address, a note) takes the whole row.
+ */
+export const DetailFacts = ({ facts }: { facts: { label: string; value?: string | null; wide?: boolean }[] }) => {
   const theme = useTheme();
   const shown = facts.filter(fact => (fact.value ?? '').trim());
   if (!shown.length) return null;
   return (
     <View style={[styles.facts, { backgroundColor: theme.colors.surfaceVariant }]}>
       {shown.map(fact => (
-        <View key={fact.label} style={styles.fact}>
+        <View key={fact.label} style={[styles.fact, fact.wide ? styles.factWide : null]}>
           <Text style={[styles.factLabel, { color: theme.colors.onSurfaceVariant }]}>
             {fact.label}
           </Text>
@@ -237,6 +274,14 @@ const styles = StyleSheet.create({
     width: '50%',
     paddingRight: 8,
     paddingBottom: 10,
+  },
+  factWide: {
+    width: '100%',
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   factLabel: {
     fontFamily: fontFamilies.regular,

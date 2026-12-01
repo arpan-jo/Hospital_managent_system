@@ -4,6 +4,7 @@ import { Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { BillsRepository, CollectorJob, formatLongDate, formatTaka, readLocation, useStores } from '@app/core';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
@@ -63,6 +64,7 @@ const countdown = (job: CollectorJob | null, now: number, t: (key: string, optio
 export const CollectorJobScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const months = useMonthNames();
   const navigation = useNavigation<NativeStackNavigationProp<CollectorStackParamList>>();
   const route = useRoute<RouteProp<CollectorStackParamList, 'CollectorJob'>>();
@@ -109,7 +111,10 @@ export const CollectorJobScreen = () => {
   const [warnInk, warnTint] = theme.dark ? COLLECTOR_WARN.dark : COLLECTOR_WARN.light;
   const phase = jobPhase(job);
   const waiting = isWaitingForDesk(job);
+  /** This job's step is out (its spinner). */
   const busy = actions.isBusy(undefined, orderId);
+  /** Any step is out, from this screen or another: every button waits — one step at a time. */
+  const held = actions.isBusy();
 
   const [otp, setOtp] = useState('');
   const [ticked, setTicked] = useState<Record<number, boolean>>({});
@@ -136,8 +141,8 @@ export const CollectorJobScreen = () => {
   const allTicked = checklist.every((_, index) => ticked[index]);
   const problem = cashProblem(job, cash);
   const rule = cashRule(job);
-  const canVerify = allTicked && (!job?.needsOtp || otp.length >= 4) && !busy;
-  const canCollect = !busy && problem === null;
+  const canVerify = allTicked && (!job?.needsOtp || otp.length >= 4) && !held;
+  const canCollect = !held && problem === null;
 
   const leave = useCallback(() => {
     if (navigation?.canGoBack?.()) navigation.goBack();
@@ -176,9 +181,9 @@ export const CollectorJobScreen = () => {
     !job || waiting || failing !== null
       ? null
       : phase === 0
-        ? { label: t('collector.startGo'), icon: 'motorbike', onPress: () => actions.start(job), disabled: busy }
+        ? { label: t('collector.startGo'), icon: 'motorbike', onPress: () => actions.start(job), disabled: held }
         : phase === 1
-          ? { label: t('collector.arrived'), icon: 'map-marker-check', onPress: () => actions.arrive(job), disabled: busy }
+          ? { label: t('collector.arrived'), icon: 'map-marker-check', onPress: () => actions.arrive(job), disabled: held }
           : phase === 2
             ? { label: t('collector.verifyStart'), icon: 'shield-check', onPress: () => actions.verify(job, otp), disabled: !canVerify }
             : phase === 3
@@ -200,6 +205,21 @@ export const CollectorJobScreen = () => {
       errorFallback={t('collector.jobNotFound')}
       onRetry={viewModel.retry}
       onRefresh={viewModel.refresh}
+      bottomPadding={insets.bottom + 24}
+      // The step's one button stays in reach under the scroll (and above the keyboard while typing).
+      footer={
+        action ? (
+          <CustomButton
+            icon={action.icon}
+            onPress={action.onPress}
+            disabled={action.disabled}
+            loading={busy && !actions.isBusy('fail')}
+            style={styles.mainButton}
+          >
+            {action.label}
+          </CustomButton>
+        ) : null
+      }
     >
       {job ? (
         <>
@@ -224,12 +244,26 @@ export const CollectorJobScreen = () => {
             {phase < 4 ? (
               <View style={styles.stack}>
                 {job?.phone ? (
-                  <CustomButton mode="contained-tonal" icon="phone" onPress={() => openLink(`tel:${job.phone}`)} style={styles.stackButton}>
+                  <CustomButton
+                    mode="contained-tonal"
+                    icon="phone"
+                    onPress={() => openLink(`tel:${job.phone}`)}
+                    buttonColor={theme.colors.primaryContainer}
+                    textColor={theme.colors.onPrimaryContainer}
+                    style={styles.stackButton}
+                  >
                     {t('collector.callPatient')}
                   </CustomButton>
                 ) : null}
                 {route_ ? (
-                  <CustomButton mode="contained-tonal" icon="navigation-variant-outline" onPress={() => openLink(route_)} style={styles.stackButton}>
+                  <CustomButton
+                    mode="contained-tonal"
+                    icon="navigation-variant-outline"
+                    onPress={() => openLink(route_)}
+                    buttonColor={theme.colors.primaryContainer}
+                    textColor={theme.colors.onPrimaryContainer}
+                    style={styles.stackButton}
+                  >
                     {t('collector.navigate')}
                   </CustomButton>
                 ) : null}
@@ -246,7 +280,12 @@ export const CollectorJobScreen = () => {
 
           {/* ── The steps ── */}
           {!waiting && phase < 4 ? (
-            <View style={styles.steps}>
+            <View
+              style={[
+                styles.steps,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+              ]}
+            >
               {STEP_KEYS.map((key, index) => {
                 const isDone = index < phase;
                 const isNow = index === phase;
@@ -419,38 +458,42 @@ export const CollectorJobScreen = () => {
                   job={job}
                   invoiceUrl={invoiceUrl}
                   smsBusy={actions.isBusy('sms', job?.orderId)}
-                  disabled={busy}
+                  disabled={held}
                   onSendSms={() => {
                     actions.sendSms(job);
                   }}
                   onViewPdf={openInvoice}
                 />
               ) : null}
-              <DetailCard>
-                <DetailHeading icon="barcode">{t('collector.tubeLabels')}</DetailHeading>
-                {(job?.tubes ?? []).some(tube => !!tube?.barcode) ? (
-                  (job?.tubes ?? [])
-                    .filter(tube => !!tube?.barcode)
-                    .map((tube, index) => (
-                      <View key={`${tube?.tubeId}-${index}`} style={styles.label}>
-                        <Code128Barcode value={tube?.barcode} height={46} align="center" />
-                        <Text style={[styles.labelText, { color: theme.colors.onSurface }]}>
-                          {`${job?.billCode || job?.orderCode}/${tube?.barcode}`}
-                        </Text>
-                        <Text style={[styles.meta, { color: muted }]}>
-                          {[tube?.container, tube?.tests].filter(Boolean).join(' · ')}
-                        </Text>
-                      </View>
-                    ))
-                ) : (
-                  <Text style={[styles.meta, { color: warnInk }]}>{t('collector.noBarcode')}</Text>
-                )}
-                {labelled > 0 ? (
-                  <CustomButton icon="printer" onPress={printLabels} style={styles.input}>
-                    {t('collector.printLabels', { count: labelled })}
-                  </CustomButton>
-                ) : null}
-              </DetailCard>
+              {/* Only with tubes, as on the portal: an order without any (a prescription order, tests with no
+                  container, the desk's verify without OTP) gets no barcodes to wait for. */}
+              {(job?.tubes ?? []).length > 0 ? (
+                <DetailCard>
+                  <DetailHeading icon="barcode">{t('collector.tubeLabels')}</DetailHeading>
+                  {(job?.tubes ?? []).some(tube => !!tube?.barcode) ? (
+                    (job?.tubes ?? [])
+                      .filter(tube => !!tube?.barcode)
+                      .map((tube, index) => (
+                        <View key={`${tube?.tubeId}-${index}`} style={styles.label}>
+                          <Code128Barcode value={tube?.barcode} height={46} align="center" />
+                          <Text style={[styles.labelText, { color: theme.colors.onSurface }]}>
+                            {`${job?.billCode || job?.orderCode}/${tube?.barcode}`}
+                          </Text>
+                          <Text style={[styles.meta, { color: muted }]}>
+                            {[tube?.container, tube?.tests].filter(Boolean).join(' · ')}
+                          </Text>
+                        </View>
+                      ))
+                  ) : (
+                    <Text style={[styles.meta, { color: warnInk }]}>{t('collector.noBarcode')}</Text>
+                  )}
+                  {labelled > 0 ? (
+                    <CustomButton icon="printer" onPress={printLabels} style={styles.input}>
+                      {t('collector.printLabels', { count: labelled })}
+                    </CustomButton>
+                  ) : null}
+                </DetailCard>
+              ) : null}
             </>
           ) : null}
 
@@ -478,7 +521,7 @@ export const CollectorJobScreen = () => {
                 mode="outlined"
                 icon="close-octagon-outline"
                 onPress={() => setFailing('')}
-                disabled={busy}
+                disabled={held}
                 textColor={theme.colors.error}
                 style={[styles.input, { borderColor: theme.colors.error }]}
               >
@@ -497,31 +540,19 @@ export const CollectorJobScreen = () => {
                 <View style={styles.stack}>
                   <CustomButton
                     onPress={sendFail}
-                    disabled={busy || !failing.trim()}
+                    disabled={held || !failing.trim()}
                     loading={actions.isBusy('fail', job?.orderId)}
                     buttonColor={theme.colors.error}
                     style={styles.stackButton}
                   >
                     {t('collector.sendBack')}
                   </CustomButton>
-                  <CustomButton mode="text" onPress={() => setFailing(null)} disabled={busy} style={styles.stackButton}>
+                  <CustomButton mode="text" onPress={() => setFailing(null)} disabled={held} style={styles.stackButton}>
                     {t('common.back')}
                   </CustomButton>
                 </View>
               </DetailCard>
             )
-          ) : null}
-
-          {action ? (
-            <CustomButton
-              icon={action.icon}
-              onPress={action.onPress}
-              disabled={action.disabled}
-              loading={busy && !actions.isBusy('fail')}
-              style={styles.mainButton}
-            >
-              {action.label}
-            </CustomButton>
           ) : null}
         </>
       ) : null}
@@ -577,8 +608,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 10,
   },
+  // The stack's gap spaces them: CustomButton's own 8 dp margins on top of it made it 24.
   stackButton: {
     borderRadius: 12,
+    marginVertical: 0,
   },
   notice: {
     flexDirection: 'row',
@@ -596,6 +629,9 @@ const styles = StyleSheet.create({
   steps: {
     flexDirection: 'row',
     gap: 6,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   step: {
     flex: 1,
@@ -609,11 +645,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 11,
   },
+  // 11 + 22 (the box) + 11: a 44 dp row to tick.
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 6,
+    paddingVertical: 11,
   },
   checkText: {
     flex: 1,
@@ -649,9 +686,10 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     paddingVertical: 2,
   },
+  // In the pinned footer, whose padding spaces it.
   mainButton: {
-    borderRadius: 14,
-    marginTop: 4,
+    borderRadius: 12,
+    marginVertical: 0,
   },
 });
 

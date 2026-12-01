@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {
   LAB_ORDER_STEPS,
@@ -113,6 +114,7 @@ export const LabOrderDetailScreen = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const months = useMonthNames();
+  const insets = useSafeAreaInsets();
   const { toastStore } = useStores();
   const navigation = useNavigation<NativeStackNavigationProp<HomeCollectionStackParamList>>();
   const route = useRoute<RouteProp<HomeCollectionStackParamList, 'LabOrderDetail'>>();
@@ -214,6 +216,8 @@ export const LabOrderDetailScreen = () => {
       errorFallback={t('homeCollection.openFailed')}
       onRetry={viewModel.retry}
       onRefresh={viewModel.refresh}
+      // Opened from the drawer: no tab bar to clear.
+      bottomPadding={insets.bottom + 24}
     >
       {order ? (
         <>
@@ -267,7 +271,13 @@ export const LabOrderDetailScreen = () => {
               </View>
               <View style={styles.flex}>
                 <Text style={[styles.heroLabel, { color: muted }]}>{t('homeCollection.total')}</Text>
-                <Text style={[styles.heroAmount, { color: theme.colors.onSurface }]}>{formatTaka(order?.totalAmount)}</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.heroAmount, { color: theme.colors.onSurface }]}
+                >
+                  {formatTaka(order?.totalAmount)}
+                </Text>
               </View>
               <StatusChip order={order} />
             </View>
@@ -286,7 +296,7 @@ export const LabOrderDetailScreen = () => {
                 <View style={styles.flex}>
                   <Text style={[styles.collectorLabel, { color: done }]}>{t('homeCollection.collector')}</Text>
                   <Text style={[styles.collectorName, { color: theme.colors.onSurface }]}>
-                    {[order?.collectorName, formatRecordDateTime(order?.scheduledAt, months)].filter(Boolean).join(' · ')}
+                    {order?.collectorName}
                   </Text>
                 </View>
               </View>
@@ -298,18 +308,19 @@ export const LabOrderDetailScreen = () => {
             <DetailHeading icon="map-marker-outline">{t('homeCollection.whereWhen')}</DetailHeading>
             <DetailFacts
               facts={[
-                { label: t('homeCollection.address'), value: orderAddress(order) },
+                { label: t('homeCollection.address'), value: orderAddress(order), wide: true },
                 { label: t('homeCollection.phone'), value: order?.phone },
                 {
                   label: t('homeCollection.preferredDate'),
                   value: order?.preferredDate ? formatRecordDate(order?.preferredDate, months) : '',
                 },
                 { label: t('homeCollection.preferredTime'), value: slotLabel(order?.preferredTime, t) },
-                { label: t('homeCollection.note'), value: order?.note },
                 {
                   label: t('homeCollection.payment'),
                   value: order?.paymentMethod === 'cash' ? t('homeCollection.cashToCollector') : '',
                 },
+                // Full width, and last: between two half-width facts it would leave half a row empty.
+                { label: t('homeCollection.note'), value: order?.note, wide: true },
               ]}
             />
             {rxUrl ? (
@@ -404,7 +415,7 @@ export const LabOrderDetailScreen = () => {
                 icon="calendar-edit"
                 onPress={() => setRescheduling(true)}
                 disabled={isCancelling}
-                style={[styles.cancelButton, styles.flex]}
+                style={styles.cancelButton}
               >
                 {t('homeCollection.reschedule')}
               </CustomButton>
@@ -414,7 +425,7 @@ export const LabOrderDetailScreen = () => {
                 onPress={() => setAsking(true)}
                 disabled={isCancelling}
                 textColor={theme.colors.error}
-                style={[styles.cancelButton, styles.flex, { borderColor: theme.colors.error }]}
+                style={[styles.cancelButton, { borderColor: theme.colors.error }]}
               >
                 {t('homeCollection.cancelOrder')}
               </CustomButton>
@@ -460,17 +471,18 @@ const styles = StyleSheet.create({
   heroIcon: {
     width: 46,
     height: 46,
-    borderRadius: 14,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroLabel: {
-    fontFamily: fontFamilies.medium,
-    fontSize: 12,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12.5,
   },
   heroAmount: {
     fontFamily: fontFamilies.bold,
-    fontSize: 22,
+    fontSize: 24,
+    marginTop: 1,
   },
   note: {
     flexDirection: 'row',
@@ -522,7 +534,7 @@ const styles = StyleSheet.create({
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 6,
@@ -535,7 +547,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 10,
+    paddingVertical: 10,
+    marginTop: 2,
   },
   billText: {
     flex: 1,
@@ -639,9 +652,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginTop: 4,
   },
+  // Stacked full width: side by side, "Cancel order" was cut off on a narrow phone.
   actions: {
-    flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   cancelledBanner: {
     flexDirection: 'row',

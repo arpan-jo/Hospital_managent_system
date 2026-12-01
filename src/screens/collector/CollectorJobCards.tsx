@@ -12,7 +12,10 @@ interface NewJobCardProps {
   months: string[];
   /** "1.8 km" from here; '' when either point is unknown. */
   distance: string;
+  /** This job's step is out (the spinner). */
   busy: boolean;
+  /** Any step is out, here or on another screen — one at a time. */
+  disabled?: boolean;
   onAccept: (job: CollectorJob) => void;
   onReject: (job: CollectorJob, reason: string) => void;
 }
@@ -21,7 +24,15 @@ interface NewJobCardProps {
  * A job the desk gave me, waiting for a yes or no — the portal's NEW card.
  * Saying no asks why first; the job then goes back to every collector.
  */
-export const NewJobCard = memo<NewJobCardProps>(function NewJobCard({ job, months, distance, busy, onAccept, onReject }) {
+export const NewJobCard = memo<NewJobCardProps>(function NewJobCard({
+  job,
+  months,
+  distance,
+  busy,
+  disabled = false,
+  onAccept,
+  onReject,
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
   const muted = theme.colors.onSurfaceVariant;
@@ -65,18 +76,31 @@ export const NewJobCard = memo<NewJobCardProps>(function NewJobCard({ job, month
         <CustomButton
           mode="outlined"
           onPress={() => (rejecting ? onReject?.(job, reason.trim()) : setRejecting(true))}
-          disabled={busy || (rejecting && !reason.trim())}
+          disabled={busy || disabled || (rejecting && !reason.trim())}
           textColor={theme.colors.error}
           style={[styles.button, { borderColor: theme.colors.error }]}
+          labelStyle={styles.buttonLabel}
         >
           {rejecting ? t('collector.confirmReject') : t('collector.reject')}
         </CustomButton>
         {rejecting ? (
-          <CustomButton mode="text" onPress={() => setRejecting(false)} disabled={busy} style={styles.button}>
+          <CustomButton
+            mode="text"
+            onPress={() => setRejecting(false)}
+            disabled={busy || disabled}
+            style={styles.button}
+            labelStyle={styles.buttonLabel}
+          >
             {t('common.back')}
           </CustomButton>
         ) : (
-          <CustomButton onPress={() => onAccept?.(job)} disabled={busy} loading={busy} style={styles.button}>
+          <CustomButton
+            onPress={() => onAccept?.(job)}
+            disabled={busy || disabled}
+            loading={busy}
+            style={styles.button}
+            labelStyle={styles.buttonLabel}
+          >
             {t('collector.accept')}
           </CustomButton>
         )}
@@ -116,7 +140,13 @@ export const OpenJobCard = memo<OpenJobCardProps>(function OpenJobCard({ job, mo
             .join(' · ')}
         </Text>
       </View>
-      <CustomButton onPress={() => onClaim?.(job)} disabled={disabled} loading={busy} style={styles.button}>
+      <CustomButton
+        onPress={() => onClaim?.(job)}
+        disabled={disabled}
+        loading={busy}
+        style={styles.button}
+        labelStyle={styles.buttonLabel}
+      >
         {t('collector.accept')}
       </CustomButton>
     </View>
@@ -170,7 +200,14 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 8,
   },
+  // A compact 38 dp button (as on the doctor list), so the line beside it keeps its room.
   button: {
     borderRadius: 12,
+    marginVertical: 0,
+    paddingVertical: 0,
+  },
+  buttonLabel: {
+    fontSize: 13,
+    marginVertical: 9,
   },
 });

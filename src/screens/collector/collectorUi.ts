@@ -39,6 +39,8 @@ export const COLLECTOR_STATUS_KEY: Record<string, string> = {
 };
 
 export const collectorStatusLabel = (job: CollectorJob | null | undefined, t: (key: string) => string): string => {
+  // Given to me but not accepted yet: "New", never "Accepted".
+  if (job?.status === 'assigned' && !job?.acceptedAt) return t('collector.status.new');
   const key = COLLECTOR_STATUS_KEY[job?.status ?? ''];
   return key ? t(key) : job?.status ?? '';
 };
@@ -314,9 +316,13 @@ export const whatsappUrl = (
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 };
 
-/** The cash a collector may take for an unbilled cash order; null when nothing is asked. */
+/**
+ * The cash a collector may take for an unbilled cash order; null when nothing is asked. The
+ * server's test is "the order has a bill", draft or not; a draft has no code yet but its public
+ * id is there — cash typed against one would be thrown away.
+ */
 export const cashRule = (job: CollectorJob | null | undefined) => {
-  const asksCash = job?.paymentMethod === 'cash' && !job?.billCode;
+  const asksCash = job?.paymentMethod === 'cash' && !job?.billCode && !job?.billPublicId;
   return asksCash ? { max: job?.amount ?? 0, min: job?.minCash ?? null, percent: job?.minCashPercent ?? null } : null;
 };
 
