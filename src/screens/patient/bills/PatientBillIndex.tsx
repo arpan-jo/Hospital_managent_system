@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -6,21 +6,21 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { BillsRepository, PortalBill, formatTaka, totalDueOf } from '@app/core';
+import { BillsRepository, PortalBill, formatTaka, totalDueOf, useDownload, useStores } from '@app/core';
 import { fontFamilies } from '@app/ui';
 import ScreenHeader from '../../../components/ScreenHeader';
 import { useFocusedStatusBar } from '../../../hooks/useFocusedStatusBar';
 import { useMonthNames } from '../../../hooks/useMonthNames';
 import { BillsStackParamList } from '../../../navigation/BillsStackNavigator';
-import RecordListSection, { RecordBadge } from '../reports/RecordListSection';
+import RecordListSection, { RecordAction, RecordBadge } from '../reports/RecordListSection';
 import { formatRecordDate } from '../reports/reportsUi';
 import { useRecordList } from '../reports/useRecordList';
 import { billSearch, billStatusKey, billStatusTone, isBillDue } from './billUi';
 
 /**
  * My Bills — every bill raised at the hospital for the account, as the portal
- * lists them: what each came to, whether it is paid, and what is still owed.
- * Read only; nothing is paid from here.
+ * lists them: what each came to, whether it is paid, and what is still owed,
+ * with each bill's invoice a tap away. Read only; nothing is paid from here.
  */
 export const PatientBillIndex = () => {
   const theme = useTheme();
@@ -29,6 +29,10 @@ export const PatientBillIndex = () => {
   const insets = useSafeAreaInsets();
   const months = useMonthNames();
   const viewModel = useRecordList(BillsRepository.getBills, billSearch);
+  const { toastStore } = useStores();
+  const { download } = useDownload();
+  /** The bill whose invoice is being saved — one at a time. */
+  const [savingId, setSavingId] = useState<number | null>(null);
   useFocusedStatusBar(theme.dark ? 'light-content' : 'dark-content');
 
   // Owed across every bill on the account, as the portal sums it — the filters do not change it.
@@ -48,6 +52,37 @@ export const PatientBillIndex = () => {
       ];
     },
     [viewModel.showPatients, t],
+  );
+
+  const saveInvoice = useCallback(
+    async (bill: PortalBill) => {
+      if (!bill?.publicId || savingId !== null) return;
+      setSavingId(bill?.billId ?? null);
+      const { filePath, serverMessage } = await download({
+        url: BillsRepository.getInvoicePdfUrl(bill?.publicId ?? '', true),
+        filename: BillsRepository.getInvoiceFileName(bill),
+      });
+      setSavingId(null);
+      toastStore.show(
+        filePath ? t('fileViewer.downloaded') : serverMessage || t('bills.invoiceFailed'),
+        filePath ? 'success' : 'error',
+      );
+    },
+    [download, savingId, toastStore, t],
+  );
+
+  // The portal puts the invoice's download on every bill card.
+  const actionOf = useCallback(
+    (bill: PortalBill): RecordAction | null =>
+      bill?.publicId
+        ? {
+            icon: 'download-outline',
+            label: t('bills.downloadInvoice'),
+            isBusy: savingId === bill?.billId,
+            onPress: () => saveInvoice(bill),
+          }
+        : null,
+    [savingId, saveInvoice, t],
   );
 
   const openBill = useCallback(
@@ -107,6 +142,7 @@ export const PatientBillIndex = () => {
           t('bills.itemCount', { count: bill?.items?.length ?? 0 }),
         ]}
         badgesOf={badgesOf}
+        actionOf={actionOf}
         onOpen={openBill}
         header={dueBanner}
       />

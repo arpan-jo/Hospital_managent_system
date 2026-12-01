@@ -23,6 +23,9 @@ import HomeCollectionStackNavigator, {
   HomeCollectionStackParamList,
 } from './HomeCollectionStackNavigator';
 import PatientVitalsIndex from '../screens/patient/vitals/PatientVitalsIndex';
+import CollectorStackNavigator, { CollectorStackParamList, CollectorTab } from './CollectorStackNavigator';
+import { CollectorProvider, useCollector } from '../screens/collector/CollectorContext';
+import { navigationRef } from './navigationRef';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { observer } from 'mobx-react-lite';
@@ -49,6 +52,8 @@ export type DrawerParamList = {
   Vitals: undefined;
   HomeCollection: NavigatorScreenParams<HomeCollectionStackParamList> | undefined;
   Bills: NavigatorScreenParams<BillsStackParamList> | undefined;
+  /** Collector mode — only for an account the hospital linked to a collector. */
+  Collector: NavigatorScreenParams<CollectorStackParamList> | undefined;
 };
 
 type MenuItem = {
@@ -68,6 +73,38 @@ type MenuItem = {
   sectionKey?: string;
   /** A count beside the label — unread messages, as on the portal's menu, or unread notifications. */
   badge?: 'messages' | 'notifications';
+  /** A collector's section, opened on its tab. */
+  collectorTab?: CollectorTab;
+};
+
+/** The collector's menu, as the portal shows it to an account linked to a collector. */
+const COLLECTOR_MENU: MenuItem[] = [
+  { name: 'Collector', labelKey: 'collector.menu.jobs', icon: 'format-list-checks', screen: 'CollectorHome', collectorTab: 'jobs', sectionKey: 'collector.menu.section' },
+  { name: 'Collector', labelKey: 'collector.menu.route', icon: 'map-marker-path', screen: 'CollectorHome', collectorTab: 'route' },
+  { name: 'Collector', labelKey: 'collector.menu.handover', icon: 'cash-fast', screen: 'CollectorHome', collectorTab: 'handover' },
+  { name: 'Collector', labelKey: 'collector.menu.duty', icon: 'shield-check-outline', screen: 'CollectorHome', collectorTab: 'me' },
+];
+
+/** What a collector keeps from the patient's menu while it is folded away: their account. */
+const COLLECTOR_ACCOUNT_KEYS = ['drawer.profile', 'drawer.notifications', 'settings.title'];
+
+/**
+ * The one-time landing on the collector's screen — only from where sign-in puts everyone (the
+ * dashboard). A notification tap that already opened an order or a message is left where it is.
+ */
+const openCollector = () => {
+  const ref = navigationRef as unknown as {
+    isReady?: () => boolean;
+    getCurrentRoute?: () => { name?: string } | undefined;
+    navigate?: (name: string, params?: object) => void;
+  };
+  const go = (tries: number) => {
+    if (ref?.isReady?.()) {
+      const at = ref?.getCurrentRoute?.()?.name;
+      if (!at || at === 'DashboardTab') ref?.navigate?.('Collector', { screen: 'CollectorHome', params: { tab: 'jobs' } });
+    } else if (tries > 0) setTimeout(() => go(tries - 1), 250);
+  };
+  go(20);
 };
 
 /**
@@ -267,6 +304,8 @@ const MenuRow = ({
 
 const CustomDrawerContent = observer((props: DrawerContentComponentProps) => {
   const { authStore, profileStore, notificationStore } = useStores();
+  const collector = useCollector();
+  const isCollector = collector?.status === 'collector';
   const signOut = useSignOut();
   const { t } = useTranslation();
   const theme = useTheme();
@@ -290,8 +329,31 @@ const CustomDrawerContent = observer((props: DrawerContentComponentProps) => {
       ? getFocusedRouteNameFromRoute(activeRoute) ?? 'DashboardTab'
       : undefined;
 
+  // The collector's open tab, from the stack's focused screen ("jobs" when none was asked for).
+  const collectorRoute = activeRoute?.name === 'Collector' ? (activeRoute?.state as any) : null;
+  const collectorTab =
+    (collectorRoute?.routes?.[collectorRoute?.index ?? 0]?.params?.tab as string | undefined) ??
+    ((activeRoute?.params as any)?.params?.tab as string | undefined) ??
+    'jobs';
   const isActive = (item: MenuItem): boolean =>
-    item.tab ? focusedTab === item.tab : activeRoute?.name === item.name;
+    item.collectorTab
+      ? activeRoute?.name === 'Collector' && item.collectorTab === collectorTab
+      : item.tab
+        ? focusedTab === item.tab
+        : activeRoute?.name === item.name;
+
+  // A collector sees their own menu first and their account; the patient's
+  // menu folds away behind "Show patient menu", as on the portal.
+  const menuItems: MenuItem[] = isCollector
+    ? [
+        ...COLLECTOR_MENU,
+        ...(collector?.showPatientMenu
+          ? MENU_ITEMS
+          : MENU_ITEMS.filter(item => COLLECTOR_ACCOUNT_KEYS.includes(item.labelKey)).map((item, index) =>
+              index === 0 ? { ...item, sectionKey: 'drawer.sectionGeneral' } : { ...item, sectionKey: undefined },
+            )),
+      ]
+    : MENU_ITEMS;
 
   /**
    * A row opens its section — at the section's list when the section is a
@@ -300,7 +362,13 @@ const CustomDrawerContent = observer((props: DrawerContentComponentProps) => {
    * Back from that list reopens the old detail.
    */
   const openMenuItem = (item: MenuItem) => {
-    const nested = item?.screen ? { screen: item.screen, pop: true } : undefined;
+    const nested = item?.screen
+      ? {
+          screen: item.screen,
+          pop: true,
+          ...(item?.collectorTab ? { params: { tab: item.collectorTab, openedAt: Date.now() } } : {}),
+        }
+      : undefined;
     if (item?.tab) {
       props?.navigation?.navigate?.('MainTabs', { screen: item.tab, params: nested });
     } else if (item?.name) {
@@ -426,7 +494,7 @@ const CustomDrawerContent = observer((props: DrawerContentComponentProps) => {
           ) : null}
         </Pressable>
 
-        {MENU_ITEMS.map(item => (
+        {menuItems.map(item => (
           <React.Fragment key={item.labelKey}>
             {item.sectionKey ? (
               <Text
@@ -453,6 +521,13 @@ const CustomDrawerContent = observer((props: DrawerContentComponentProps) => {
             />
           </React.Fragment>
         ))}
+        {isCollector ? (
+          <MenuRow
+            icon="account-switch-outline"
+            label={t(collector?.showPatientMenu ? 'collector.menu.hidePatient' : 'collector.menu.showPatient')}
+            onPress={() => collector?.setShowPatientMenu?.(!collector?.showPatientMenu)}
+          />
+        ) : null}
       </DrawerContentScrollView>
 
       {/* Held at the foot of the drawer, under a hairline, so it is always in
@@ -506,6 +581,7 @@ export const DrawerNavigator = () => {
 
   return (
     <>
+      <CollectorProvider onCollector={openCollector}>
       <Drawer.Navigator
         drawerContent={renderDrawerContent}
         screenOptions={{
@@ -530,7 +606,9 @@ export const DrawerNavigator = () => {
         <Drawer.Screen name="Vitals" component={PatientVitalsIndex} />
         <Drawer.Screen name="HomeCollection" component={HomeCollectionStackNavigator} />
         <Drawer.Screen name="Bills" component={BillsStackNavigator} />
+        <Drawer.Screen name="Collector" component={CollectorStackNavigator} />
       </Drawer.Navigator>
+      </CollectorProvider>
       {/* Signed in only: a login ended elsewhere asks once to log out and sign in again. */}
       <SessionEndedDialog />
     </>

@@ -44,6 +44,13 @@ describe('notificationTarget', () => {
     expect(notificationTarget('/lab-orders')).toEqual({ screen: 'homeCollection' });
   });
 
+  it('opens the order itself once a link names it', () => {
+    expect(notificationTarget('/lab-orders/123')).toEqual({ screen: 'labOrder', orderId: 123 });
+    expect(notificationTarget('/lab-orders?orderId=45')).toEqual({ screen: 'labOrder', orderId: 45 });
+    expect(notificationTarget('/lab-orders/0')).toEqual({ screen: 'homeCollection' });
+    expect(notificationTarget('/lab-orders?orderId=x')).toEqual({ screen: 'homeCollection' });
+  });
+
   it('opens the conversations when the reply names no thread', () => {
     expect(notificationTarget('/messages')).toEqual({ screen: 'messages' });
     expect(notificationTarget('/messages?doctor=7')).toEqual({ screen: 'messages' });
@@ -87,6 +94,7 @@ describe('notification row labels', () => {
     '/appointments/41',
     '/appointments',
     '/lab-orders',
+    '/lab-orders/123',
     '/messages?doctor=23248&patient=2313',
     '/messages',
     '/follow-ups',

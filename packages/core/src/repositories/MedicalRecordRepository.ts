@@ -529,8 +529,8 @@ const readSeries = async (studyPath: string, raw: any, token: string) => {
   };
 };
 
-/** One part of a saved report's name: letters, digits, '-' and '_' only. */
-const toFileNamePart = (value?: string | null): string =>
+/** One part of a saved file's name: letters, digits, '-' and '_' only. */
+export const toFileNamePart = (value?: string | null): string =>
   toText(value)
     .replace(/[^\w-]+/g, '_')
     .replace(/^_+|_+$/g, '');

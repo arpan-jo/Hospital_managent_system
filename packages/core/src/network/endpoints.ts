@@ -57,9 +57,25 @@ export const ENDPOINTS = {
   portalLabOrderInfo: '/hms/portal/lab-orders/GetInfo',
   /** The hospital's tests the registration can order — 50 at most, by name. */
   portalLabTestItems: '/hms/portal/lab-orders/GetTestItems',
+  /** The groups of the hospital's orderable tests, biggest first. */
+  portalLabTestCategories: '/hms/portal/lab-orders/GetTestCategories',
+  /** The hospital's home-collection areas, each with its own charge. */
+  portalLabOrderZones: '/hms/portal/lab-orders/GetZones',
+  /** What a coupon would take off the picked tests — a preview; nothing is stored. */
+  portalLabOrderPreviewCoupon: '/hms/portal/lab-orders/PreviewCoupon',
   portalLabOrderCreate: '/hms/portal/lab-orders/Create',
   portalLabOrders: '/hms/portal/lab-orders/GetMyOrders',
   portalLabOrderCancel: '/hms/portal/lab-orders/Cancel',
+  /** A day's collection slots for a registration (and its zone): what is left, what is closed. */
+  portalLabOrderSlots: '/hms/portal/lab-orders/GetSlots',
+  /** Move an order that has not set out yet to another day / slot. */
+  portalLabOrderReschedule: '/hms/portal/lab-orders/Reschedule',
+  /** Rate a collection once the sample is taken. */
+  portalLabOrderRate: '/hms/portal/lab-orders/Rate',
+  /** The collector's last reported position while on the way. */
+  portalLabOrderTrack: '/hms/portal/lab-orders/Track',
+  /** Home-collection staff (collectors): who I am, my jobs, each step of a visit, handover, position. */
+  collector: '/hms/home-collection/collector',
   /** The patient's prescriptions, and one drawn as a PDF (outside the API's encryption). */
   portalPrescriptions: '/hms/portal/medical-records/GetMyPrescriptions',
   portalPrescriptionPdf: '/hms/portal/medical-records/GetPrescriptionPdf',
@@ -77,6 +93,8 @@ export const ENDPOINTS = {
   portalLabReportPdf: '/hms/portal/medical-records/lab-reports',
   /** Every bill raised at the hospital for the account, with items and payments. */
   portalBills: '/hms/portal/medical-records/GetMyBills',
+  /** `/{publicId}/invoice/pdf` — a bill's cash memo, keyed by its public id: no login, outside the API's encryption. */
+  publicBills: '/hms/public/bills',
   /** Every vitals reading for the account's patients, oldest first. */
   portalVitals: '/hms/portal/medical-records/GetMyVitals',
   /** One final radiology test's own images, as a link to the PACS viewer. */

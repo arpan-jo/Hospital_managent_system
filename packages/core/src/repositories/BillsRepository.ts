@@ -8,7 +8,7 @@
 import { API_URL } from '@env';
 import apiRequest, { ApiRequestOptions } from '../network/apiRequest';
 import { ENDPOINTS } from '../network/endpoints';
-import { RecordPatient, toRecordPatient } from './MedicalRecordRepository';
+import { RecordPatient, toFileNamePart, toRecordPatient } from './MedicalRecordRepository';
 
 /** As the backend names them, lower-cased; another value is kept too, lower-cased as well. */
 export type BillPaymentStatus = 'paid' | 'partial' | 'unpaid' | string;
@@ -38,6 +38,8 @@ export interface PortalBill extends RecordPatient {
   billId: number;
   /** "BILL-2611-0084"; '' when the bill has none. */
   billCode: string;
+  /** The bill's public id — what its invoice is fetched by, with no login. '' when not sent. */
+  publicId: string;
   /** The visit the bill was raised for — "OPD", "IPD", "Consultation" — not the lab; as the counter raised it. */
   billType: string;
   /** 'YYYY-MM-DD'. */
@@ -82,6 +84,7 @@ export const toPortalBill = (raw: any): PortalBill => ({
   ...toRecordPatient(raw),
   billId: toNumber(raw?.billId),
   billCode: toText(raw?.billCode),
+  publicId: toText(raw?.publicId),
   billType: toText(raw?.billType),
   billDate: toText(raw?.billDate).slice(0, 10),
   createdAt: toText(raw?.createdAt),
@@ -113,7 +116,26 @@ export const BillsRepository = {
     };
     const response = await apiRequest<any>(api_params);
     if (!Array.isArray(response)) throw new Error('Unexpected bills response');
-    return response.map(toPortalBill).filter(bill => bill.billId > 0);
+    return response.map(toPortalBill).filter(bill => (bill?.billId ?? 0) > 0);
+  },
+
+  /**
+   * Where a bill's invoice (the counter's A5 cash memo) is served as a PDF, as
+   * the portal links it. Public and outside the API's encryption, so it is
+   * fetched as a plain file with no login. `tz` stamps the "Printed" time in
+   * the phone's own zone; `download` asks for it as an attachment.
+   */
+  getInvoicePdfUrl: (publicId: string, download = false): string =>
+    `${API_URL}${ENDPOINTS.publicBills}/${encodeURIComponent(toText(publicId))}/invoice/pdf?tz=${-new Date().getTimezoneOffset()}${
+      download ? '&download=true' : ''
+    }`,
+
+  /** The name the backend gives a downloaded invoice: `CashMemo_P-2367_BILL-2611-0084.pdf`. */
+  getInvoiceFileName: (bill?: Partial<PortalBill> | null): string => {
+    const name = ['CashMemo', toFileNamePart(bill?.patientCode), toFileNamePart(bill?.billCode || String(bill?.billId ?? ''))]
+      .filter(Boolean)
+      .join('_');
+    return `${name}.pdf`;
   },
 };
 

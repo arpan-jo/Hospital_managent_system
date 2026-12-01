@@ -15,6 +15,7 @@ import { useMonthNames } from '../../../hooks/useMonthNames';
 import { HomeCollectionStackParamList } from '../../../navigation/HomeCollectionStackNavigator';
 import RecordState from '../reports/RecordState';
 import LabOrderCard from './LabOrderCard';
+import { orderNumber, orderTitle, statusLabel } from './labOrderUi';
 import { useLabOrders } from './useLabOrders';
 
 /** The portal's "how it works", step by step. */
@@ -47,7 +48,7 @@ export const HomeCollectionIndex = () => {
   const openOrder = useCallback(
     (order: LabOrder) => {
       if (!order?.orderId) return;
-      navigation.navigate('LabOrderDetail', { order });
+      navigation.navigate('LabOrderDetail', { orderId: order?.orderId ?? 0, order });
     },
     [navigation],
   );
@@ -80,6 +81,32 @@ export const HomeCollectionIndex = () => {
           />
         }
       >
+        {/* ── The order in progress, one tap away — the portal's "Track" ── */}
+        {viewModel?.active?.[0] ? (
+          <Pressable
+            onPress={() => openOrder(viewModel.active[0])}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.current,
+              { backgroundColor: theme.colors.primaryContainer, opacity: pressed ? 0.9 : 1 },
+            ]}
+          >
+            <View style={[styles.currentDot, { backgroundColor: theme.colors.primary }]} />
+            <View style={styles.flex}>
+              <Text numberOfLines={1} style={[styles.currentStatus, { color: theme.colors.onSurface }]}>
+                {statusLabel(viewModel.active[0], t)}
+              </Text>
+              <Text numberOfLines={1} style={[styles.currentMeta, { color: muted }]}>
+                {[orderTitle(viewModel.active[0]) || t('homeCollection.prescriptionOrder'), orderNumber(viewModel.active[0])]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
+            <Text style={[styles.currentAction, { color: theme.colors.primary }]}>{t('homeCollection.track')}</Text>
+            <Icon name="chevron-right" size={18} color={theme.colors.primary} />
+          </Pressable>
+        ) : null}
+
         {/* ── Book one ── */}
         <View style={[styles.hero, { backgroundColor: palette.base, experimental_backgroundImage: palette.gradient }]}>
           <View pointerEvents="none" style={[styles.ring, styles.ringLarge, { borderColor: ink }]} />
@@ -106,10 +133,10 @@ export const HomeCollectionIndex = () => {
         {/* ── How it works ── */}
         <View style={[styles.steps, { backgroundColor: theme.colors.surface }]}>
           {HOW_IT_WORKS.map((step, index) => (
-            <View key={step.titleKey} style={styles.stepRow}>
+            <View key={step?.titleKey} style={styles.stepRow}>
               <View style={styles.stepRail}>
                 <View style={[styles.stepIcon, { backgroundColor: theme.colors.primaryContainer }]}>
-                  <Icon name={step.icon} size={17} color={theme.colors.primary} />
+                  <Icon name={step?.icon} size={17} color={theme.colors.primary} />
                 </View>
                 {index < HOW_IT_WORKS.length - 1 ? (
                   <View style={[styles.stepLine, { backgroundColor: theme.colors.outlineVariant }]} />
@@ -118,9 +145,9 @@ export const HomeCollectionIndex = () => {
               <View style={[styles.flex, styles.stepText]}>
                 <Text style={[styles.stepTitle, { color: theme.colors.onSurface }]}>
                   <Text style={{ color: theme.colors.primary }}>{`${index + 1}. `}</Text>
-                  {t(step.titleKey)}
+                  {t(step?.titleKey ?? '')}
                 </Text>
-                <Text style={[styles.stepHint, { color: muted }]}>{t(step.hintKey)}</Text>
+                <Text style={[styles.stepHint, { color: muted }]}>{t(step?.hintKey ?? '')}</Text>
               </View>
             </View>
           ))}
@@ -161,6 +188,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
     gap: 14,
+  },
+  current: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  currentDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  currentStatus: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 14,
+  },
+  currentMeta: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    marginTop: 1,
+  },
+  currentAction: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 13.5,
   },
   hero: {
     borderRadius: 22,

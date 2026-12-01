@@ -7,6 +7,7 @@ jest.mock('../reports/RecordListSection', () => ({}));
 const bill = (fields: Partial<PortalBill>): PortalBill => ({
   billId: 1,
   billCode: 'OPD-1',
+  publicId: 'b6d1',
   billType: 'OPD',
   billDate: '2026-11-07',
   createdAt: '',

@@ -27,6 +27,8 @@ export const toNotificationTimestamp = (value: unknown): string => {
 /** An app screen a notification can open. */
 export type NotificationTarget =
   | { screen: 'appointment'; appointmentId: number }
+  /** One home-collection order — when the link names it (the backend sends none yet). */
+  | { screen: 'labOrder'; orderId: number }
   /** A doctor's reply: the conversation it landed in. */
   | { screen: 'messageThread'; doctorEmployeeId: number; patientRegistrationId: number }
   | {
@@ -64,8 +66,15 @@ export const notificationTarget = (
   }
 
   if (path === '/appointments') return { screen: 'appointments' };
-  // A home-collection order moved on (confirmed, a collector assigned, collected…).
-  if (path === '/lab-orders') return { screen: 'homeCollection' };
+  // A home-collection order moved on (accepted, on the way, collected, report ready…).
+  // The backend's link is the bare list today; one naming the order —
+  // "/lab-orders/123" or "/lab-orders?orderId=123" — opens that order.
+  const labOrder = /^\/lab-orders(?:\/(\d+))?$/.exec(path);
+  if (labOrder) {
+    const query = String(link ?? '').split('?')[1]?.split('#')[0] ?? '';
+    const orderId = Number(labOrder[1] ?? /(?:^|&)orderId=(\d+)/i.exec(query)?.[1] ?? 0) || 0;
+    return orderId > 0 ? { screen: 'labOrder', orderId } : { screen: 'homeCollection' };
+  }
   if (path === '/messages') {
     // "/messages?doctor=23248&patient=2313" — the reply's own conversation.
     const query = String(link ?? '').split('?')[1]?.split('#')[0] ?? '';

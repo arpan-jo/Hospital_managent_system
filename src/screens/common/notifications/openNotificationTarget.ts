@@ -39,6 +39,14 @@ export const openNotificationTarget = (
     case 'homeCollection':
       navigation.navigate('HomeCollection', { screen: 'HomeCollectionList', pop: true });
       break;
+    case 'labOrder':
+      // The order itself, over the list: Back leads to the orders.
+      navigation.navigate('HomeCollection', {
+        screen: 'LabOrderDetail',
+        params: { orderId: target.orderId },
+        initial: false,
+      });
+      break;
     case 'messageThread':
       navigation.navigate('Messages', {
         screen: 'MessageThread',

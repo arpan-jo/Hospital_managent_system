@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Text, useTheme } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { BillItem, BillPayment, PortalBill, formatTaka } from '@app/core';
+import { BillItem, BillPayment, BillsRepository, PortalBill, formatTaka, useDownload, useStores } from '@app/core';
 import { fontFamilies } from '@app/ui';
 import { useMonthNames } from '../../../hooks/useMonthNames';
 import { BillsStackParamList } from '../../../navigation/BillsStackNavigator';
@@ -79,7 +79,7 @@ const SummaryHero = ({ bill }: { bill: PortalBill }) => {
         <View style={[styles.doctor, { borderTopColor: theme.colors.outlineVariant }]}>
           <Icon name="stethoscope" size={15} color={muted} />
           <Text numberOfLines={1} style={[styles.doctorText, { color: muted }]}>
-            {bill.doctorName}
+            {bill?.doctorName}
           </Text>
         </View>
       ) : null}
@@ -154,7 +154,8 @@ const PaymentRow = ({ payment, months }: { payment: BillPayment; months: string[
 /**
  * One bill, as the portal's bill sheet holds it — what it came to, what was
  * paid and what is owed, every item and every payment — laid out for a phone.
- * All of it came with the list, so nothing is read again here.
+ * All of it came with the list, so nothing is read again here. The invoice
+ * comes first, as on the portal: saved to the phone, or opened in the app.
  */
 export const BillDetailScreen = () => {
   const theme = useTheme();
@@ -162,9 +163,42 @@ export const BillDetailScreen = () => {
   const months = useMonthNames();
   const navigation = useNavigation<NativeStackNavigationProp<BillsStackParamList>>();
   const route = useRoute<RouteProp<BillsStackParamList, 'BillDetail'>>();
+  const { toastStore } = useStores();
+  const { download } = useDownload();
+  const [isSaving, setIsSaving] = useState(false);
   const bill = route?.params?.bill;
   const items = bill?.items ?? [];
   const payments = bill?.payments ?? [];
+  const publicId = bill?.publicId ?? '';
+
+  // Every bill has its invoice on the portal, cancelled and refunded ones too.
+  const saveInvoice = useCallback(async () => {
+    if (!publicId || isSaving) return;
+    setIsSaving(true);
+    const { filePath, serverMessage } = await download({
+      url: BillsRepository.getInvoicePdfUrl(publicId, true),
+      filename: BillsRepository.getInvoiceFileName(bill),
+    });
+    setIsSaving(false);
+    toastStore.show(
+      filePath ? t('fileViewer.downloaded') : serverMessage || t('bills.invoiceFailed'),
+      filePath ? 'success' : 'error',
+    );
+  }, [publicId, isSaving, download, bill, toastStore, t]);
+
+  const viewInvoice = useCallback(() => {
+    if (!publicId) return;
+    navigation.navigate('FileViewer', {
+      url: BillsRepository.getInvoicePdfUrl(publicId),
+      filename: BillsRepository.getInvoiceFileName(bill),
+      title: t('bills.invoiceTitle'),
+      subtitle: [bill?.billCode, bill?.patientName, formatRecordDate(bill?.billDate, months)].filter(Boolean).join(' · '),
+      canDownload: true,
+      // Drawn on request: never an old copy.
+      fresh: true,
+      typeFromServer: true,
+    });
+  }, [publicId, navigation, bill, t, months]);
 
   // The portal links a bill to its reports. Here the Reports tab opens on the
   // bill's own tests: the lab sections, searched by the bill's code.
@@ -202,6 +236,31 @@ export const BillDetailScreen = () => {
       {bill ? (
         <>
           <SummaryHero bill={bill} />
+
+          {publicId ? (
+            <View style={styles.invoice}>
+              <Button
+                mode="contained"
+                icon="download"
+                onPress={saveInvoice}
+                loading={isSaving}
+                disabled={isSaving}
+                style={styles.invoiceButton}
+                labelStyle={styles.reportsLabel}
+              >
+                {t('bills.downloadInvoice')}
+              </Button>
+              <Button
+                mode="outlined"
+                icon="file-eye-outline"
+                onPress={viewInvoice}
+                style={styles.invoiceButton}
+                labelStyle={styles.reportsLabel}
+              >
+                {t('bills.viewInvoice')}
+              </Button>
+            </View>
+          ) : null}
 
           <DetailCard>
             <DetailHeading icon="calculator-variant-outline">{t('bills.summaryTitle')}</DetailHeading>
@@ -256,6 +315,12 @@ export const BillDetailScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  invoice: {
+    gap: 8,
+  },
+  invoiceButton: {
+    borderRadius: 12,
+  },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',

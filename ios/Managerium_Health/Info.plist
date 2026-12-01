@@ -53,7 +53,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Your photo library is used only when you choose a profile photo for yourself or a family member.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string/>
+	<string>Your location is used when you tap "Use my location" while booking a home sample collection, to pick your area and fill in your address. For hospital sample collectors, it is also shared with the hospital while on duty or on the way to a patient, only while the app is open, so the patient can see the collector coming.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

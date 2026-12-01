@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Doctor Desk AI Assist records the consultation to draft the prescription. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Home Collection booking: "Use my location" picks the patient's area and fills the
+         address, only when tapped. Approximate is enough; precise helps the collector. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Collector mode: a short buzz when a new job comes in, as the portal's page does. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
       android:name=".MainApplication"
@@ -21,6 +27,10 @@
       <meta-data
         android:name="com.google.firebase.messaging.default_notification_icon"
         android:resource="@drawable/ic_stat_alarm" />
+      <!-- Google Maps SDK (react-native-maps): MAPS_API_KEY from .env, via build.gradle. -->
+      <meta-data
+        android:name="com.google.android.geo.API_KEY"
+        android:value="${MAPS_API_KEY}" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
