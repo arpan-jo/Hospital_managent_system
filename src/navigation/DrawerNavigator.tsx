@@ -18,6 +18,7 @@ import MyPrescriptionsStackNavigator, {
   MyPrescriptionsStackParamList,
 } from './MyPrescriptionsStackNavigator';
 import BillsStackNavigator, { BillsStackParamList } from './BillsStackNavigator';
+import TrackerStackNavigator, { TrackerStackParamList } from './TrackerStackNavigator';
 import MessagesStackNavigator, { MessagesStackParamList } from './MessagesStackNavigator';
 import HomeCollectionStackNavigator, {
   HomeCollectionStackParamList,
@@ -52,6 +53,8 @@ export type DrawerParamList = {
     | NavigatorScreenParams<MyPrescriptionsStackParamList>
     | undefined;
   Vitals: undefined;
+  /** Visit Tracker — where the patient is in the hospital now and when reports will be ready. */
+  Tracker: NavigatorScreenParams<TrackerStackParamList> | undefined;
   HomeCollection: NavigatorScreenParams<HomeCollectionStackParamList> | undefined;
   Bills: NavigatorScreenParams<BillsStackParamList> | undefined;
   /** Collector mode — only for an account the hospital linked to a collector. */
@@ -163,6 +166,12 @@ const MENU_ITEMS: MenuItem[] = [
     icon: 'file-chart-outline',
     tab: 'ReportsTab',
     screen: 'ReportsHome',
+  },
+  {
+    name: 'Tracker',
+    labelKey: 'drawer.tracker',
+    icon: 'timeline-clock-outline',
+    screen: 'TrackerHome',
   },
   {
     name: 'Vitals',
@@ -610,6 +619,7 @@ export const DrawerNavigator = () => {
           component={MyPrescriptionsStackNavigator}
         />
         <Drawer.Screen name="Vitals" component={PatientVitalsIndex} />
+        <Drawer.Screen name="Tracker" component={TrackerStackNavigator} />
         <Drawer.Screen name="HomeCollection" component={HomeCollectionStackNavigator} />
         <Drawer.Screen name="Bills" component={BillsStackNavigator} />
         <Drawer.Screen name="Collector" component={CollectorStackNavigator} />

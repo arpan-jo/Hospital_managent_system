@@ -97,6 +97,10 @@ export const ENDPOINTS = {
   publicBills: '/hms/public/bills',
   /** Every vitals reading for the account's patients, oldest first. */
   portalVitals: '/hms/portal/medical-records/GetMyVitals',
+  /** Visit Tracker: each of the account's registrations and where it is now (patient token: its own only). */
+  patientTrackerList: '/hms/PatientTracker/List',
+  /** Visit Tracker: one registration's day (`date`) or every visit — tests, steps, visit days. */
+  patientTrackerDetail: '/hms/PatientTracker/Detail',
   /** One final radiology test's own images, as a link to the PACS viewer. */
   portalRadiologyImages: '/hms/portal/medical-records/GetRadiologyImages',
   /** Today's Medicines, as the portal binds it (backend PortalMedicineController, back since 2026-11-19). */
