@@ -1,6 +1,7 @@
 import { PrescriptionSection } from '@app/core';
 import {
   ageOnDay,
+  serverAgeOf,
   arrangePadSections,
   formatDose,
   medicineForm,
@@ -100,6 +101,16 @@ describe('prescriptionPadUi', () => {
     expect(ageOnDay('2026-02-10', '2026-10-17')).toEqual({ years: 0, months: 8 });
     expect(ageOnDay('2027-01-01', '2026-10-17')).toBeNull();
     expect(ageOnDay('', '2026-10-17')).toBeNull();
+  });
+
+  it("reads the server's age in both its forms, and nothing else", () => {
+    expect(serverAgeOf('29Y 3M 5D')).toEqual({ years: 29, months: 3 });
+    expect(serverAgeOf('20Y 27D')).toEqual({ years: 20, months: 0 });
+    expect(serverAgeOf('8M 2D')).toEqual({ years: 0, months: 8 });
+    expect(serverAgeOf('0D')).toEqual({ years: 0, months: 0 });
+    // Whole years alone, as the server sent before.
+    expect(serverAgeOf('29')).toEqual({ years: 29, months: 0 });
+    ['', '0', 'abc', '29 years', null, undefined].forEach(text => expect(serverAgeOf(text)).toBeNull());
   });
 
   it('turns a theme colour into a see-through one, and leaves anything else as it is', () => {

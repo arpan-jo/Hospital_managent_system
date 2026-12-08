@@ -186,6 +186,18 @@ export const ageOnDay = (
   return { years: Math.floor(months / 12), months: months % 12 };
 };
 
+/**
+ * The age as the server words it: "29Y 3M 5D" with the empty parts left out ("3M 5D"),
+ * or whole years alone ("29") as it sent before 2026-12-02. Null for anything else.
+ */
+export const serverAgeOf = (age: string | null | undefined): { years: number; months: number } | null => {
+  const text = asText(age).trim();
+  if (/^\d+$/.test(text)) return Number(text) > 0 ? { years: Number(text), months: 0 } : null;
+  const parts = /^(?:(\d+)\s*Y)?\s*(?:(\d+)\s*M)?\s*(?:(\d+)\s*D)?$/i.exec(text);
+  if (!text || !parts) return null;
+  return { years: Number(parts?.[1] ?? 0), months: Number(parts?.[2] ?? 0) };
+};
+
 /** "#2F45E5" at the given opacity — for the sheet's hairlines and tints, drawn from the theme. */
 export const withAlpha = (hex: string | null | undefined, alpha: number): string => {
   const match = /^#?([0-9a-f]{6})$/i.exec(asText(hex).trim());

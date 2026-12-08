@@ -34,7 +34,7 @@ import {
   PadSignature,
   PadVitals,
 } from './PrescriptionPad';
-import { ageOnDay, arrangePadSections, sheetDate, splitHeaderColumns, takeVitals } from './prescriptionPadUi';
+import { ageOnDay, arrangePadSections, serverAgeOf, sheetDate, splitHeaderColumns, takeVitals } from './prescriptionPadUi';
 import PrescriptionZoomModal from './PrescriptionZoomModal';
 import { formatRecordDate, formatRecordTime } from './reportsUi';
 
@@ -156,9 +156,9 @@ export const VisitPrescriptionScreen = () => {
   // The sheet's day: an upload's own date on the paper, else when it was written (2026-11-16).
   // Off: the upload day for an upload too — prescribedOn(rx) / rx?.prescribedAt.
   const writtenOn = sheetDate(sheet);
-  // The age on the day it was written; the server's age today when there is no birth date.
-  const age = ageOnDay(print?.patient?.dateOfBirth, prescriptionDay(writtenOn));
-  const serverAge = Number(print?.patient?.age ?? '') || 0;
+  // The age on the day it was written; the server's age today when that cannot be worked out.
+  const age =
+    ageOnDay(print?.patient?.dateOfBirth, prescriptionDay(writtenOn)) ?? serverAgeOf(print?.patient?.age);
   const gender = (print?.patient?.gender ?? '').trim();
   const mobile = print?.patient?.mobile ?? '';
   const address = print?.patient?.address ?? '';
@@ -190,9 +190,7 @@ export const VisitPrescriptionScreen = () => {
     ? age.years > 0
       ? t('reports.pad.ageYears', { count: age.years })
       : t('reports.pad.ageMonths', { count: age.months })
-    : serverAge > 0
-      ? t('reports.pad.ageYears', { count: serverAge })
-      : '';
+    : '';
   const sexText = gender ? t(`patientProfile.gender_${gender.toLowerCase()}`, { defaultValue: gender }) : '';
   // An upload's date is when it was saved — it has no time worth showing.
   const time = isUploaded ? '' : formatRecordTime(rx?.prescribedAt);

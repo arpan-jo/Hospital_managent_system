@@ -197,7 +197,7 @@ export interface PrescriptionPrintData {
   patient: {
     name: string;
     mobile: string;
-    /** Whole years, as the server words it ("29") — the age today; '' when unknown. */
+    /** The age today, as the server words it: "29Y 3M 5D" ("29" before 2026-12-02); '' when unknown. */
     age: string;
     /** 'YYYY-MM-DD', for the age on the day it was written; '' when unknown. */
     dateOfBirth: string;
