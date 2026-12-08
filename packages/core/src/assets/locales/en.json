@@ -1225,7 +1225,8 @@
     "medsAllTaken_plural": "All {{count}} doses taken today",
     "medsNext": "Next: {{slot}}, {{time}}",
     "medsLeft": "{{count}} dose left for today",
-    "medsLeft_plural": "{{count}} doses left for today"
+    "medsLeft_plural": "{{count}} doses left for today",
+    "needsAttention": "Needs your attention"
   },
   "messages": {
     "title": "Messages",
@@ -1539,6 +1540,10 @@
     "done": "Done",
     "lateNight": "You have {{count}} untaken dose today. Please take it before sleeping.",
     "lateNight_plural": "You have {{count}} untaken doses today. Please take them before sleeping.",
+    "medicineCount": "{{count}} medicine",
+    "medicineCount_plural": "{{count}} medicines",
+    "notTaken": "{{count}} not taken",
+    "showMore": "Show {{count}} more",
     "course": {
       "daily": "Every day",
       "weekly": "Once a week",

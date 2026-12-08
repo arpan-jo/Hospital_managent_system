@@ -103,6 +103,9 @@ interface TabItemProps {
   onPress: () => void;
 }
 
+/** Unselected tabs: a step darker than the theme's muted grey, so 11px labels read easily. */
+const inactiveOf = (dark: boolean) => (dark ? '#A3A9BE' : '#5F667D');
+
 /**
  * One tab: the icon sits on a pill that grows in when the tab opens — the
  * Material 3 navigation bar's active indicator.
@@ -119,7 +122,8 @@ const TabItem = ({ label, icon, activeIcon, isFocused, onPress }: TabItemProps) 
     }).start();
   }, [isFocused, progress]);
 
-  const tint = isFocused ? theme.colors.primary : theme.colors.onSurfaceVariant;
+  const inactive = inactiveOf(theme.dark);
+  const tint = isFocused ? theme.colors.primary : inactive;
 
   return (
     <Pressable
@@ -155,7 +159,7 @@ const TabItem = ({ label, icon, activeIcon, isFocused, onPress }: TabItemProps) 
         style={[
           styles.label,
           {
-            color: isFocused ? theme.colors.onSurface : theme.colors.onSurfaceVariant,
+            color: isFocused ? theme.colors.onSurface : inactive,
             fontFamily: isFocused ? fontFamilies.semibold : fontFamilies.medium,
           },
         ]}
@@ -250,6 +254,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     elevation: 12,
     shadowOpacity: 0.08,
     shadowRadius: 12,

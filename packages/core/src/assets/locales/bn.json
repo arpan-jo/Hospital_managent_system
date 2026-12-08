@@ -1225,7 +1225,8 @@
     "medsAllTaken_plural": "আজকের {{count}}টি ডোজই খাওয়া হয়েছে",
     "medsNext": "পরের ডোজ: {{slot}}, {{time}}",
     "medsLeft": "আজ আরও {{count}}টি ডোজ বাকি",
-    "medsLeft_plural": "আজ আরও {{count}}টি ডোজ বাকি"
+    "medsLeft_plural": "আজ আরও {{count}}টি ডোজ বাকি",
+    "needsAttention": "আপনার মনোযোগ দরকার"
   },
   "messages": {
     "title": "মেসেজ",
@@ -1539,6 +1540,10 @@
     "done": "সম্পন্ন",
     "lateNight": "আজ আপনার {{count}}টি ডোজ বাকি। ঘুমানোর আগে খেয়ে নিন।",
     "lateNight_plural": "আজ আপনার {{count}}টি ডোজ বাকি। ঘুমানোর আগে খেয়ে নিন।",
+    "medicineCount": "{{count}}টি ওষুধ",
+    "medicineCount_plural": "{{count}}টি ওষুধ",
+    "notTaken": "{{count}}টি বাকি",
+    "showMore": "আরও {{count}}টি দেখুন",
     "course": {
       "daily": "প্রতিদিন",
       "weekly": "সপ্তাহে একবার",

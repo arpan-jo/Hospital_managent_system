@@ -31,62 +31,72 @@ const useTone = (tone: DashboardTone | undefined): { ink: string; tint: string }
   return { ink, tint };
 };
 
-export interface StatTileItem {
+export interface AttentionItem {
   key: string;
   label: string;
   value: string;
   icon: string;
   tone: DashboardTone;
-  /** Something waits on the patient — the figure takes the tile's colour. */
-  highlight?: boolean;
+  /** The figure in the tone's own colour (money owed) rather than in the text's. */
+  toned?: boolean;
+  /** The figure on a filled badge, as an unread count. */
+  badge?: boolean;
   onPress: () => void;
 }
 
-const StatTile = ({ item }: { item: StatTileItem }) => {
+const AttentionRow = ({ item, divided }: { item: AttentionItem; divided: boolean }) => {
   const theme = useAppTheme();
   const { ink, tint } = useTone(item?.tone);
-
   return (
     <Pressable
       onPress={() => item?.onPress?.()}
       accessibilityRole="button"
       accessibilityLabel={`${item?.label ?? ''}: ${item?.value ?? ''}`}
-      style={({ pressed }) => [styles.tile, { backgroundColor: tint, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [
+        styles.row,
+        divided ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.outlineVariant } : null,
+        { opacity: pressed ? 0.7 : 1 },
+      ]}
     >
-      <View style={styles.tileTop}>
-        <View style={[styles.tileIcon, { backgroundColor: theme.colors.surface }]}>
-          <Icon name={item?.icon || 'circle-outline'} size={19} color={ink} />
-        </View>
-        <Icon name="arrow-top-right" size={16} color={withAlpha(ink, 0.7)} />
+      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+        <Icon name={item?.icon || 'circle-outline'} size={20} color={ink} />
       </View>
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[styles.tileValue, { color: item?.highlight ? ink : theme.colors.onSurface }]}
-      >
-        {item?.value ?? ''}
-      </Text>
-      <Text numberOfLines={1} style={[styles.tileLabel, { color: theme.colors.onSurfaceVariant }]}>
+      <Text numberOfLines={2} style={[styles.rowLabel, { color: theme.colors.onSurface }]}>
         {item?.label ?? ''}
       </Text>
+      {item?.badge ? (
+        <View style={[styles.rowBadge, { backgroundColor: theme.colors.primary }]}>
+          <Text style={[styles.rowBadgeText, { color: theme.colors.onPrimary }]}>{item?.value ?? ''}</Text>
+        </View>
+      ) : (
+        <Text numberOfLines={1} style={[styles.rowValue, { color: item?.toned ? ink : theme.colors.onSurface }]}>
+          {item?.value ?? ''}
+        </Text>
+      )}
+      <Icon name="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
     </Pressable>
   );
 };
 
-/** The portal's figures, two to a row, each on its own colour. */
-export const StatTiles = memo<{ items: StatTileItem[] }>(function StatTiles({ items }) {
+/**
+ * What waits on the patient — reports, money owed, messages — one row each,
+ * only those that are not nought. The page shows the all-clear line instead
+ * when every one is.
+ */
+export const AttentionRows = memo<{ items: AttentionItem[] }>(function AttentionRows({ items }) {
+  const theme = useAppTheme();
   return (
-    <View style={styles.grid}>
-      {(items ?? []).map(item => (
-        <StatTile key={item?.key} item={item} />
+    <View style={[styles.list, { backgroundColor: theme.colors.surface }]}>
+      {(items ?? []).map((item, index) => (
+        <AttentionRow key={item?.key} item={item} divided={index > 0} />
       ))}
     </View>
   );
 });
 
 /**
- * In place of the four tiles when every figure is nought: one line saying
- * nothing waits on the patient, rather than four large zeros.
+ * In place of the rows when every figure is nought: one line saying nothing
+ * waits on the patient.
  */
 export const AllClearRow = memo(function AllClearRow() {
   const theme = useAppTheme();
@@ -108,8 +118,13 @@ export const AllClearRow = memo(function AllClearRow() {
  * Today's medicines in a line near the top: how many doses are taken and the
  * next one due. A tap goes down to the full list on the same page.
  */
-export const MedicinesSummaryCard = memo<{ summary: TodayMedicinesSummary | null; onPress: () => void }>(
-  function MedicinesSummaryCard({ summary, onPress }) {
+export const MedicinesSummaryCard = memo<{
+  summary: TodayMedicinesSummary | null;
+  onPress: () => void;
+  /** A row inside another card (the Visit Tracker's) rather than a card of its own. */
+  embedded?: boolean;
+}>(
+  function MedicinesSummaryCard({ summary, onPress, embedded = false }) {
     const theme = useAppTheme();
     const { t } = useTranslation();
     const brand = useTone('brand');
@@ -137,7 +152,8 @@ export const MedicinesSummaryCard = memo<{ summary: TodayMedicinesSummary | null
         accessibilityLabel={[t('dashboard.todayMedicines'), line, next].filter(Boolean).join(', ')}
         style={({ pressed }) => [
           styles.medsCard,
-          { backgroundColor: theme.colors.surface, opacity: pressed ? 0.85 : 1 },
+          embedded ? styles.medsRow : { backgroundColor: theme.colors.surface },
+          { opacity: pressed ? 0.85 : 1 },
         ]}
       >
         <View style={[styles.medsIcon, { backgroundColor: tone.tint }]}>
@@ -241,8 +257,9 @@ const Shortcut = ({ item }: { item: QuickActionItem }) => {
 };
 
 /**
- * The portal's quick actions: booking a visit and ordering a home collection
- * as two cards on their own washes, and the rest as a row of shortcuts.
+ * The quick ways in, as a row of shortcuts. Cards on a wash above it are for
+ * ordering a home collection, while that is on (booking has its own ways in:
+ * the next-appointment card, the header's search and the Find Doctors tab).
  */
 export const QuickActions = memo<{ primaries: PromoItem[]; items: QuickActionItem[] }>(function QuickActions({
   primaries,
@@ -251,11 +268,13 @@ export const QuickActions = memo<{ primaries: PromoItem[]; items: QuickActionIte
   const theme = useAppTheme();
   return (
     <View style={styles.actions}>
-      <View style={styles.promos}>
-        {(primaries ?? []).map(item => (
-          <PromoCard key={item?.key} item={item} />
-        ))}
-      </View>
+      {primaries?.length ? (
+        <View style={styles.promos}>
+          {primaries?.map(item => (
+            <PromoCard key={item?.key} item={item} />
+          ))}
+        </View>
+      ) : null}
       <View style={[styles.shortcuts, { backgroundColor: theme.colors.surface }]}>
         {(items ?? []).map(item => (
           <Shortcut key={item?.key} item={item} />
@@ -319,38 +338,48 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     marginTop: 1,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 12,
+  medsRow: {
+    borderRadius: 0,
+    paddingHorizontal: 0,
   },
-  tile: {
-    width: '48.3%',
+  list: {
     borderRadius: 22,
-    padding: 14,
+    paddingHorizontal: 14,
   },
-  tileTop: {
+  row: {
+    minHeight: 64,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 11,
   },
-  tileIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  rowIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileValue: {
-    fontFamily: fontFamilies.bold,
-    fontSize: 24,
-    marginTop: 14,
+  rowLabel: {
+    flex: 1,
+    fontFamily: fontFamilies.semibold,
+    fontSize: 15,
   },
-  tileLabel: {
-    fontFamily: fontFamilies.medium,
+  rowValue: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 15,
+  },
+  rowBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowBadgeText: {
+    fontFamily: fontFamilies.bold,
     fontSize: 12.5,
-    marginTop: 1,
   },
   actions: {
     gap: 12,

@@ -19,6 +19,8 @@ interface VisitTrackerCardProps {
   people: TrackerPerson[];
   /** The person whose visit is going on, or null to open the tracker itself. */
   onOpen: (person: TrackerPerson | null) => void;
+  /** At rest, a row inside another card (shared with Today's medicines) rather than a card of its own. */
+  embedded?: boolean;
 }
 
 /**
@@ -27,7 +29,11 @@ interface VisitTrackerCardProps {
  * visit is going on it grows into the stage's colour with where the patient is
  * now, what to do and the four-step bar.
  */
-export const VisitTrackerCard = memo<VisitTrackerCardProps>(function VisitTrackerCard({ people, onOpen }) {
+export const VisitTrackerCard = memo<VisitTrackerCardProps>(function VisitTrackerCard({
+  people,
+  onOpen,
+  embedded = false,
+}) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const muted = theme.colors.onSurfaceVariant;
@@ -36,10 +42,15 @@ export const VisitTrackerCard = memo<VisitTrackerCardProps>(function VisitTracke
   if (!person) {
     return (
       <Pressable
-        onPress={() => onOpen(null)}
+        onPress={() => onOpen?.(null)}
         accessibilityRole="button"
         accessibilityLabel={`${t('tracker.title')}, ${t('dashboard.trackerHint')}`}
-        style={({ pressed }) => [styles.card, styles.rest, { backgroundColor: theme.colors.surface, opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [
+          styles.card,
+          styles.rest,
+          embedded ? styles.embedded : { backgroundColor: theme.colors.surface },
+          { opacity: pressed ? 0.85 : 1 },
+        ]}
       >
         <View style={[styles.restIcon, { backgroundColor: theme.colors.primaryContainer }]}>
           <Icon name="timeline-clock-outline" size={22} color={theme.colors.primary} />
@@ -73,7 +84,7 @@ export const VisitTrackerCard = memo<VisitTrackerCardProps>(function VisitTracke
 
   return (
     <Pressable
-      onPress={() => onOpen(person)}
+      onPress={() => onOpen?.(person)}
       accessibilityRole="button"
       accessibilityLabel={[t('tracker.title'), headline, hint].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.card, styles.live, { backgroundColor: tone.tint, opacity: pressed ? 0.9 : 1 }]}
@@ -150,6 +161,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
+  },
+  embedded: {
+    borderRadius: 0,
+    paddingHorizontal: 0,
   },
   restIcon: {
     width: 44,

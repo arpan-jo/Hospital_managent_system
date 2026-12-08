@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { forwardRef, memo, useMemo } from 'react';
 import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import { Searchbar, useTheme } from 'react-native-paper';
 import { fontFamilies } from '../theme/typography';
@@ -12,14 +12,14 @@ interface CustomSearchbarProps {
   iconColor?: string;
 }
 
-export const CustomSearchbar = memo<CustomSearchbarProps>(
-  function CustomSearchbar({
-    value,
-    onChangeText,
-    placeholder = 'Search...',
-    style,
-    iconColor,
-  }) {
+/** What a ref on the search bar holds: `focus()` brings up the keyboard in it. */
+export type CustomSearchbarHandle = React.ComponentRef<typeof Searchbar>;
+
+export const CustomSearchbar = memo(
+  forwardRef<CustomSearchbarHandle, CustomSearchbarProps>(function CustomSearchbar(
+    { value, onChangeText, placeholder = 'Search...', style, iconColor },
+    ref,
+  ) {
     const theme = useTheme();
 
     // Paper reads the typed text off `onSurfaceVariant` (a muted grey) and the
@@ -37,6 +37,7 @@ export const CustomSearchbar = memo<CustomSearchbarProps>(
 
     return (
       <Searchbar
+        ref={ref}
         placeholder={placeholder}
         onChangeText={onChangeText}
         value={value}
@@ -46,7 +47,7 @@ export const CustomSearchbar = memo<CustomSearchbarProps>(
         iconColor={iconColor}
       />
     );
-  },
+  }),
 );
 
 const styles = StyleSheet.create({

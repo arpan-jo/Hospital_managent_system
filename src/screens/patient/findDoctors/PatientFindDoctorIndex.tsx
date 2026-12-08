@@ -1,9 +1,9 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Text, useTheme } from 'react-native-paper';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import {
@@ -24,6 +24,7 @@ import {
   CustomChip,
   CustomNoData,
   CustomSearchbar,
+  CustomSearchbarHandle,
   fontFamilies,
 } from '@app/ui';
 import ScreenHeader from '../../../components/ScreenHeader';
@@ -50,6 +51,17 @@ export const PatientFindDoctorIndex = observer(() => {
   const { ensureProfile } = useRequirePatientProfile();
 
   const insets = useSafeAreaInsets();
+
+  // Home's search opens this screen with a fresh `focusSearch`: the field takes
+  // the keyboard once the tab has come into view.
+  const route = useRoute<RouteProp<FindDoctorsStackParamList, 'PatientFindDoctorIndex'>>();
+  const focusSearch = route?.params?.focusSearch;
+  const searchRef = useRef<CustomSearchbarHandle>(null);
+  useEffect(() => {
+    if (!focusSearch) return undefined;
+    const timer = setTimeout(() => searchRef.current?.focus?.(), 300);
+    return () => clearTimeout(timer);
+  }, [focusSearch]);
 
   useFocusedStatusBar(theme.dark ? 'light-content' : 'dark-content');
   // The profile's name first, as the portal's header and the drawer have it —
@@ -179,6 +191,7 @@ export const PatientFindDoctorIndex = observer(() => {
           ]}
         >
           <CustomSearchbar
+            ref={searchRef}
             value={viewModel.searchQuery}
             onChangeText={viewModel.setSearchQuery}
             placeholder={t('findDoctors.searchPlaceholder')}

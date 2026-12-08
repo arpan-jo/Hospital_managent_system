@@ -4,7 +4,8 @@ import PatientFindDoctorIndex from '../screens/patient/findDoctors/PatientFindDo
 import DoctorDetails from '../screens/patient/findDoctors/DoctorDetails';
 import BookingSuccessScreen from '../screens/patient/bookAppointment/BookingSuccessScreen';
 export type FindDoctorsStackParamList = {
-  PatientFindDoctorIndex: undefined;
+  /** `focusSearch`, a fresh number each time: the search field takes the keyboard (Home's search). */
+  PatientFindDoctorIndex: { focusSearch?: number } | undefined;
   /** The doctor's `employeeId` — everything else about them is read by it. */
   DoctorDetails: { employeeId: number };
   /** Filled from the booking the API just confirmed. */

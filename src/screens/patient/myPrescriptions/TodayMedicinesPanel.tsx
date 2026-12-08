@@ -16,6 +16,7 @@ import { useReminderPermission } from '../../../hooks/useReminderPermission';
 import { doseKey, useTodayMedicines } from './useTodayMedicines';
 import { doctorTitle } from './prescriptionUi';
 import ReminderNote from './ReminderNote';
+import CompactSlots from './CompactSlots';
 
 const SLOT_LOOK: Record<
   MedicineSlot,
@@ -68,11 +69,16 @@ interface TodayMedicinesPanelProps {
   patientName?: string | null;
   /** Told today's summary whenever it changes; null while loading or with nothing today. */
   onSummary?: (summary: TodayMedicinesSummary | null) => void;
+  /**
+   * Home's short form: no title of its own (the page's heading names it), the
+   * next dose in the header, and each slot one line with only the next open.
+   */
+  compact?: boolean;
 }
 
 /** The portal's Today's Medicines panel. */
 export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
-  function TodayMedicinesPanel({ patientCode, patientName, onSummary }) {
+  function TodayMedicinesPanel({ patientCode, patientName, onSummary, compact = false }) {
     const theme = useTheme();
     const { t } = useTranslation();
     const today = useTodayMedicines(patientCode || null);
@@ -206,6 +212,60 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
     const percent = total > 0 ? Math.round((taken / total) * 100) : 0;
     const lateNight = !allTaken && new Date().getHours() >= 21;
     const accent = allTaken ? DONE : theme.colors.primary;
+    const progress = allTaken
+      ? t('todayMedicines.allTaken')
+      : t('todayMedicines.takenOf', { taken, count: total });
+    const nextLine =
+      !allTaken && nextSlot
+        ? t('dashboard.medsNext', {
+            slot: t(`todayMedicines.slot.${nextSlot}`),
+            time: to12Hour(nextTime),
+          })
+        : '';
+    const percentRing = (
+      <View style={[styles.percent, { borderColor: accent }]}>
+        <Text style={[styles.percentText, { color: accent }]}>{`${percent}%`}</Text>
+      </View>
+    );
+
+    // Under the header on the full list; beside it, at the end, on Home.
+    const scheduleToggle = (
+      <Pressable
+        onPress={() => setShowSettings(value => !value)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showSettings }}
+        hitSlop={compact ? 8 : undefined}
+        style={[
+          styles.scheduleToggle,
+          compact ? styles.scheduleToggleCompact : null,
+          showSettings
+            ? {
+                backgroundColor: theme.colors.primary,
+                borderColor: theme.colors.primary,
+              }
+            : { borderColor: theme.colors.outlineVariant },
+        ]}
+      >
+        <Icon
+          name="cog-outline"
+          size={14}
+          color={showSettings ? theme.colors.onPrimary : muted}
+        />
+        <Text
+          style={[
+            styles.scheduleText,
+            { color: showSettings ? theme.colors.onPrimary : muted },
+          ]}
+        >
+          {t('todayMedicines.schedule')}
+        </Text>
+        <Icon
+          name={showSettings ? 'chevron-up' : 'chevron-down'}
+          size={14}
+          color={showSettings ? theme.colors.onPrimary : muted}
+        />
+      </Pressable>
+    );
 
     return (
       <View
@@ -217,7 +277,24 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
           },
         ]}
       >
-        {/* Header */}
+        {/* Header — on Home, the progress and the next dose beside the schedule switch. */}
+        {compact ? (
+          <View style={styles.header}>
+            {percentRing}
+            <View style={styles.headerBody}>
+              <Text style={[styles.compactProgress, { color: allTaken ? DONE : theme.colors.onSurface }]}>
+                {progress}
+              </Text>
+              {nextLine ? (
+                <Text style={[styles.compactNext, { color: theme.colors.primary }]}>{nextLine}</Text>
+              ) : null}
+            </View>
+            {scheduleToggle}
+          </View>
+        ) : null}
+
+        {compact ? null : (
+        <>
         <View style={styles.header}>
           <View
             style={[
@@ -255,16 +332,10 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
             <Text
               style={[styles.progressText, { color: allTaken ? DONE : muted }]}
             >
-              {allTaken
-                ? t('todayMedicines.allTaken')
-                : t('todayMedicines.takenOf', { taken, count: total })}
+              {progress}
             </Text>
           </View>
-          <View style={[styles.percent, { borderColor: accent }]}>
-            <Text
-              style={[styles.percentText, { color: accent }]}
-            >{`${percent}%`}</Text>
-          </View>
+          {percentRing}
         </View>
 
         <View
@@ -277,6 +348,8 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
             ]}
           />
         </View>
+        </>
+        )}
 
         {/* Reminders cannot come at all: said where the medicines are, with the switch. */}
         {reminders.state?.notifications === 'off' ? (
@@ -293,39 +366,7 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
           />
         ) : null}
 
-        <Pressable
-          onPress={() => setShowSettings(value => !value)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showSettings }}
-          style={[
-            styles.scheduleToggle,
-            showSettings
-              ? {
-                  backgroundColor: theme.colors.primary,
-                  borderColor: theme.colors.primary,
-                }
-              : { borderColor: theme.colors.outlineVariant },
-          ]}
-        >
-          <Icon
-            name="cog-outline"
-            size={14}
-            color={showSettings ? theme.colors.onPrimary : muted}
-          />
-          <Text
-            style={[
-              styles.scheduleText,
-              { color: showSettings ? theme.colors.onPrimary : muted },
-            ]}
-          >
-            {t('todayMedicines.schedule')}
-          </Text>
-          <Icon
-            name={showSettings ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={showSettings ? theme.colors.onPrimary : muted}
-          />
-        </Pressable>
+        {compact ? null : scheduleToggle}
 
         {/* Reminder times */}
         {showSettings ? (
@@ -419,8 +460,22 @@ export const TodayMedicinesPanel = memo<TodayMedicinesPanelProps>(
           </View>
         ) : null}
 
-        {/* Slots */}
-        {today.groups.map(group => {
+        {/* Slots — on Home, one line each with only the next open. */}
+        {compact ? (
+          <View style={styles.compactSlots}>
+            <CompactSlots
+              groups={today?.groups ?? []}
+              log={today?.log}
+              slotTimes={today?.slotTimes}
+              slotState={today?.slotState}
+              onToggle={today?.toggleTaken}
+              openFirst={nextSlot}
+              showPatient={!patientCode && severalPeople}
+              slotLook={SLOT_LOOK}
+            />
+          </View>
+        ) : null}
+        {compact ? null : today.groups.map(group => {
           const look = SLOT_LOOK[group.slot];
           const state = today.slotState(group.slot);
           const slotDone = group.medicines.every(
@@ -720,6 +775,22 @@ const styles = StyleSheet.create({
   scheduleText: {
     fontFamily: fontFamilies.semibold,
     fontSize: 12,
+  },
+  scheduleToggleCompact: {
+    alignSelf: 'center',
+    marginTop: 0,
+  },
+  compactProgress: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 14.5,
+  },
+  compactNext: {
+    fontFamily: fontFamilies.semibold,
+    fontSize: 12.5,
+    marginTop: 2,
+  },
+  compactSlots: {
+    marginTop: 12,
   },
   settings: {
     borderRadius: 14,

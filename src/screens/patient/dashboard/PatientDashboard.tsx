@@ -8,7 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { Text } from 'react-native-paper';
+import { ActivityIndicator, Text } from 'react-native-paper';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { DrawerActions, useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -19,7 +19,6 @@ import {
   AppointmentSummary,
   TrackerPerson,
   dayPeriod,
-  formatLongDate,
   formatTaka,
   getFileUrl,
   greetingName,
@@ -30,7 +29,6 @@ import { CustomAvatar, CustomButton, fontFamilies, useAppTheme } from '@app/ui';
 import { aiPalette, withAlpha } from '../../../components/ai/aiPalette';
 import NotificationBell from '../../../components/NotificationBell';
 import { useFocusedStatusBar } from '../../../hooks/useFocusedStatusBar';
-import { useMonthNames } from '../../../hooks/useMonthNames';
 import { useSignOut } from '../../../hooks/useSignOut';
 import { useRefreshUnreadNotifications } from '../../../hooks/useUnreadNotifications';
 import { DrawerParamList } from '../../../navigation/DrawerNavigator';
@@ -38,15 +36,16 @@ import { TAB_BAR_CLEARANCE } from '../../../navigation/tabBarLayout';
 import TodayMedicinesPanel, { TodayMedicinesSummary } from '../myPrescriptions/TodayMedicinesPanel';
 import TodayQueueCard from '../appointments/TodayQueueCard';
 import { useTodayQueue } from '../appointments/useTodayQueue';
+import { trackerCardOf } from '../tracker/trackerUi';
 import { useTrackerPeople } from '../tracker/useTrackerPeople';
 import {
   AllClearRow,
+  AttentionItem,
+  AttentionRows,
   MedicinesSummaryCard,
   PromoItem,
   QuickActionItem,
   QuickActions,
-  StatTileItem,
-  StatTiles,
 } from './DashboardTiles';
 import NextAppointmentCard from './NextAppointmentCard';
 import { useDashboard } from './useDashboard';
@@ -74,17 +73,17 @@ const SectionTitle = ({ children, action, onAction }: { children: string; action
 };
 
 /**
- * Home — the portal's patient dashboard, laid out for a phone: a greeting on
- * the brand wash, the next visit floating over it, today's queue, the figures
- * that wait on the patient (reports, money owed, messages), the quick ways in,
- * and today's medicines. Every figure is the one the portal works out, from
- * the same lists.
+ * Home — the portal's patient dashboard, laid out for a phone: a greeting and
+ * the way to a doctor on the brand wash, the next visit floating over it,
+ * today's queue, the Visit Tracker with today's medicines in a line, what
+ * waits on the patient (reports, money owed, messages — only what is not
+ * nought), the quick ways in, and today's medicines in short. Every figure is
+ * the one the portal works out, from the same lists.
  */
 export const PatientDashboard = observer(() => {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const months = useMonthNames();
   const navigation = useNavigation();
   const { authStore, profileStore } = useStores();
   const viewModel = useDashboard();
@@ -141,8 +140,6 @@ export const PatientDashboard = observer(() => {
   const photoUrl = getFileUrl(profileStore?.patientProfileData?.photoUrl ?? '');
   const greeting = t(`findDoctors.greeting.${dayPeriod()}`);
   const firstName = greetingName(profileStore?.patientProfileData?.fullName || authStore?.user?.fullName);
-  const now = new Date();
-  const today = `${t(`days.${now.getDay()}`)}, ${formatLongDate(toISODate(now), months)}`;
 
   const openMenu = useCallback(() => navigation.dispatch(DrawerActions.openDrawer()), [navigation]);
   // Every shortcut names its section's list, as the portal's links open the
@@ -155,6 +152,16 @@ export const PatientDashboard = observer(() => {
       drawer()?.navigate?.('MainTabs', {
         screen: 'HomeTab',
         params: { screen: 'PatientFindDoctorIndex', pop: true },
+      }),
+    [drawer],
+  );
+  // The header's search is not a field: it opens Find Doctors with its search
+  // field focused, so the keyboard comes up as the patient expects.
+  const openDoctorSearch = useCallback(
+    () =>
+      drawer()?.navigate?.('MainTabs', {
+        screen: 'HomeTab',
+        params: { screen: 'PatientFindDoctorIndex', params: { focusSearch: Date.now() }, pop: true },
       }),
     [drawer],
   );
@@ -265,11 +272,12 @@ export const PatientDashboard = observer(() => {
     scrollRef.current?.scrollTo?.({ y: Math.max(0, bodyY.current + medsY.current - insets.top - 8), animated: true });
   }, [insets.top]);
 
-  const tiles: StatTileItem[] = useMemo(
-    () => [
+  const attention: AttentionItem[] = useMemo(() => {
+    const items: (AttentionItem & { count: number })[] = [
       {
         key: 'pending',
         label: t('dashboard.reportsPending'),
+        count: pendingReports ?? 0,
         value: String(pendingReports ?? 0),
         icon: 'file-clock-outline',
         tone: 'amber',
@@ -279,33 +287,35 @@ export const PatientDashboard = observer(() => {
       {
         key: 'ready',
         label: t('dashboard.reportsReady'),
+        count: readyReports ?? 0,
         value: String(readyReports ?? 0),
         icon: 'flask-outline',
         tone: 'green',
-        highlight: (readyReports ?? 0) > 0,
         onPress: openReports,
       },
       {
         key: 'bills',
         label: t('dashboard.billsDue'),
+        count: dueTotal ?? 0,
         value: formatTaka(dueTotal),
         icon: 'receipt',
         tone: 'rose',
-        highlight: (dueTotal ?? 0) > 0,
+        toned: true,
         onPress: openBills,
       },
       {
         key: 'messages',
         label: t('dashboard.unreadMessages'),
+        count: unreadMessages ?? 0,
         value: String(unreadMessages ?? 0),
         icon: 'message-text-outline',
         tone: 'brand',
-        highlight: (unreadMessages ?? 0) > 0,
+        badge: true,
         onPress: openMessages,
       },
-    ],
-    [t, pendingReports, readyReports, dueTotal, unreadMessages, openTracker, openReports, openBills, openMessages],
-  );
+    ];
+    return items?.filter?.(item => (Number(item?.count) || 0) > 0) ?? [];
+  }, [t, pendingReports, readyReports, dueTotal, unreadMessages, openTracker, openReports, openBills, openMessages]);
 
   const shortcuts: QuickActionItem[] = useMemo(
     () => [
@@ -323,17 +333,11 @@ export const PatientDashboard = observer(() => {
     [t, openMessages, openPrescriptions, openVitals, openReports],
   );
 
-  // The portal's order: book a visit, then order a lab test.
+  // Cards on a wash above the shortcuts: none while Home Collection is off.
+  // Booking is not one of them: the next-appointment card, the header's
+  // search and the Find Doctors tab already lead there.
   const primaries: PromoItem[] = useMemo(
     () => [
-      {
-        key: 'book',
-        label: t('dashboard.bookAppointment'),
-        hint: t('dashboard.bookHint'),
-        icon: 'stethoscope',
-        wash: 'brand',
-        onPress: openFindDoctors,
-      },
       // HOME-COLLECTION-OFF (2026-12-08): not offered until Home Collection goes to the client.
       // {
       //   key: 'labTest',
@@ -344,8 +348,13 @@ export const PatientDashboard = observer(() => {
       //   onPress: openHomeCollection,
       // },
     ],
-    [t, openFindDoctors],
+    [],
   );
+
+  // A visit going on gets the tracker's own coloured card; at rest the tracker
+  // and today's medicines share one card, a line each.
+  const trackerLive = Boolean(trackerCardOf(tracker?.people ?? [], toISODate(new Date()))?.person);
+  const hasMedsLine = (Number(medsSummary?.total) || 0) > 0;
 
   const refresh = useCallback(() => {
     viewModel.refresh();
@@ -379,7 +388,7 @@ export const PatientDashboard = observer(() => {
           />
         }
       >
-        {/* ── The greeting, on the brand wash up to the top edge ── */}
+        {/* ── The greeting and the way to a doctor, on the brand wash up to the top edge ── */}
         <View
           style={[
             styles.hero,
@@ -391,9 +400,6 @@ export const PatientDashboard = observer(() => {
             },
           ]}
         >
-          <View pointerEvents="none" style={[styles.ring, styles.ringLarge, { borderColor: ink }]} />
-          <View pointerEvents="none" style={[styles.ring, styles.ringSmall, { borderColor: ink }]} />
-
           <View style={styles.heroBar}>
             <Pressable
               onPress={openMenu}
@@ -404,7 +410,16 @@ export const PatientDashboard = observer(() => {
             >
               <Icon name="menu" size={22} color={ink} />
             </Pressable>
-            <View style={styles.flex} />
+            <View style={styles.flex}>
+              <Text numberOfLines={1} style={[styles.greeting, { color: withAlpha(ink, 0.85) }]}>
+                {firstName ? `${greeting},` : greeting}
+              </Text>
+              {firstName ? (
+                <Text numberOfLines={1} style={[styles.name, { color: ink }]}>
+                  {firstName}
+                </Text>
+              ) : null}
+            </View>
             <NotificationBell onPress={openNotifications} />
             <Pressable onPress={openProfile} accessibilityRole="button" accessibilityLabel={t('profile.title')}>
               <View style={[styles.avatarRing, { borderColor: withAlpha(ink, 0.6) }]}>
@@ -413,16 +428,21 @@ export const PatientDashboard = observer(() => {
             </Pressable>
           </View>
 
-          <Text style={[styles.greeting, { color: withAlpha(ink, 0.85) }]}>{firstName ? `${greeting},` : greeting}</Text>
-          {firstName ? (
-            <Text numberOfLines={1} style={[styles.name, { color: ink }]}>
-              {`${firstName} 👋`}
+          {/* Looks like a search, and is one: Find Doctors opens with its field ready to type in. */}
+          <Pressable
+            onPress={openDoctorSearch}
+            accessibilityRole="button"
+            accessibilityLabel={t('findDoctors.searchPlaceholder')}
+            style={({ pressed }) => [
+              styles.search,
+              { backgroundColor: theme.colors.surface, opacity: pressed ? 0.9 : 1 },
+            ]}
+          >
+            <Icon name="magnify" size={21} color={theme.colors.primary} />
+            <Text numberOfLines={1} style={[styles.searchText, { color: theme.colors.onSurfaceVariant }]}>
+              {t('findDoctors.searchPlaceholder')}
             </Text>
-          ) : null}
-          <View style={[styles.datePill, { backgroundColor: withAlpha(ink, 0.16) }]}>
-            <Icon name="calendar-today" size={13} color={ink} />
-            <Text style={[styles.dateText, { color: ink }]}>{today}</Text>
-          </View>
+          </Pressable>
         </View>
 
         <View
@@ -454,12 +474,36 @@ export const PatientDashboard = observer(() => {
           {/* Today's tokens, when there is a visit today — as the portal puts them up top. */}
           <TodayQueueCard entries={queue.entries} />
 
-          <VisitTrackerCard people={tracker.people} onOpen={openTrackerFor} />
+          {trackerLive ? (
+            <>
+              <VisitTrackerCard people={tracker?.people ?? []} onOpen={openTrackerFor} />
+              <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
+            </>
+          ) : (
+            <View style={[styles.pair, { backgroundColor: theme.colors.surface }]}>
+              <VisitTrackerCard people={tracker?.people ?? []} onOpen={openTrackerFor} embedded />
+              {hasMedsLine ? (
+                <>
+                  <View style={[styles.pairLine, { backgroundColor: theme.colors.outlineVariant }]} />
+                  <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} embedded />
+                </>
+              ) : null}
+            </View>
+          )}
 
-          <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
-
-          <SectionTitle>{t('dashboard.overview')}</SectionTitle>
-          {allClear ? <AllClearRow /> : <StatTiles items={tiles} />}
+          {/* Only what is not nought; one line when nothing is; nothing said before the lists are read. */}
+          {attention?.length || allClear || viewModel?.isLoading ? (
+            <SectionTitle>{t('dashboard.needsAttention')}</SectionTitle>
+          ) : null}
+          {attention?.length ? (
+            <AttentionRows items={attention} />
+          ) : allClear ? (
+            <AllClearRow />
+          ) : viewModel?.isLoading ? (
+            <View style={[styles.attentionLoading, { backgroundColor: theme.colors.surface }]}>
+              <ActivityIndicator color={theme.colors.primary} />
+            </View>
+          ) : null}
 
           <SectionTitle>{t('dashboard.quickActions')}</SectionTitle>
           <QuickActions primaries={primaries} items={shortcuts} />
@@ -473,7 +517,7 @@ export const PatientDashboard = observer(() => {
             <SectionTitle action={t('dashboard.seeAll')} onAction={openPrescriptions}>
               {t('dashboard.todayMedicines')}
             </SectionTitle>
-            <TodayMedicinesPanel patientCode={null} onSummary={onMedsSummary} />
+            <TodayMedicinesPanel patientCode={null} onSummary={onMedsSummary} compact />
           </View>
         </View>
       </ScrollView>
@@ -506,25 +550,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
     overflow: 'hidden',
   },
-  ring: {
-    position: 'absolute',
-    borderWidth: 1.5,
-    opacity: 0.16,
-  },
-  ringLarge: {
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    top: -110,
-    right: -90,
-  },
-  ringSmall: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    bottom: -40,
-    left: -50,
-  },
   heroBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -544,27 +569,26 @@ const styles = StyleSheet.create({
   },
   greeting: {
     fontFamily: fontFamilies.medium,
-    fontSize: 15,
-    marginTop: 18,
+    fontSize: 13.5,
   },
   name: {
     fontFamily: fontFamilies.bold,
-    fontSize: 26,
-    marginTop: 2,
+    fontSize: 20,
+    marginTop: 1,
   },
-  datePill: {
+  search: {
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    marginTop: 12,
+    gap: 10,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    marginTop: 18,
   },
-  dateText: {
+  searchText: {
+    flex: 1,
     fontFamily: fontFamilies.medium,
-    fontSize: 12.5,
+    fontSize: 15,
   },
   body: {
     paddingHorizontal: 16,
@@ -586,6 +610,19 @@ const styles = StyleSheet.create({
   },
   medsSection: {
     gap: 14,
+  },
+  pair: {
+    borderRadius: 22,
+    paddingHorizontal: 14,
+  },
+  pairLine: {
+    height: StyleSheet.hairlineWidth,
+  },
+  attentionLoading: {
+    height: 64,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   failed: {
     flexDirection: 'row',
