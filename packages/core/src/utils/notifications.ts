@@ -69,12 +69,13 @@ export const notificationTarget = (
   // A home-collection order moved on (accepted, on the way, collected, report ready…).
   // The backend's link is the bare list today; one naming the order —
   // "/lab-orders/123" or "/lab-orders?orderId=123" — opens that order.
-  const labOrder = /^\/lab-orders(?:\/(\d+))?$/.exec(path);
-  if (labOrder) {
-    const query = String(link ?? '').split('?')[1]?.split('#')[0] ?? '';
-    const orderId = Number(labOrder[1] ?? /(?:^|&)orderId=(\d+)/i.exec(query)?.[1] ?? 0) || 0;
-    return orderId > 0 ? { screen: 'labOrder', orderId } : { screen: 'homeCollection' };
-  }
+  // HOME-COLLECTION-OFF (2026-12-08): Home Collection is hidden, so its news opens nothing (the row stays in the list).
+  // const labOrder = /^\/lab-orders(?:\/(\d+))?$/.exec(path);
+  // if (labOrder) {
+  //   const query = String(link ?? '').split('?')[1]?.split('#')[0] ?? '';
+  //   const orderId = Number(labOrder[1] ?? /(?:^|&)orderId=(\d+)/i.exec(query)?.[1] ?? 0) || 0;
+  //   return orderId > 0 ? { screen: 'labOrder', orderId } : { screen: 'homeCollection' };
+  // }
   if (path === '/messages') {
     // "/messages?doctor=23248&patient=2313" — the reply's own conversation.
     const query = String(link ?? '').split('?')[1]?.split('#')[0] ?? '';

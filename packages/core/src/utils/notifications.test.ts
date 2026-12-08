@@ -39,17 +39,24 @@ describe('notificationTarget', () => {
     });
   });
 
-  it("opens Home Collection for an order's news", () => {
-    // PortalLabOrderController links every status change this way.
-    expect(notificationTarget('/lab-orders')).toEqual({ screen: 'homeCollection' });
+  // HOME-COLLECTION-OFF (2026-12-08): lab-order links open nothing while Home Collection is hidden. Back on: drop this
+  // test and uncomment the two below.
+  it('opens nothing for an order\'s news while Home Collection is hidden', () => {
+    expect(notificationTarget('/lab-orders')).toBeNull();
+    expect(notificationTarget('/lab-orders/123')).toBeNull();
   });
 
-  it('opens the order itself once a link names it', () => {
-    expect(notificationTarget('/lab-orders/123')).toEqual({ screen: 'labOrder', orderId: 123 });
-    expect(notificationTarget('/lab-orders?orderId=45')).toEqual({ screen: 'labOrder', orderId: 45 });
-    expect(notificationTarget('/lab-orders/0')).toEqual({ screen: 'homeCollection' });
-    expect(notificationTarget('/lab-orders?orderId=x')).toEqual({ screen: 'homeCollection' });
-  });
+  // it("opens Home Collection for an order's news", () => {
+  //   // PortalLabOrderController links every status change this way.
+  //   expect(notificationTarget('/lab-orders')).toEqual({ screen: 'homeCollection' });
+  // });
+  //
+  // it('opens the order itself once a link names it', () => {
+  //   expect(notificationTarget('/lab-orders/123')).toEqual({ screen: 'labOrder', orderId: 123 });
+  //   expect(notificationTarget('/lab-orders?orderId=45')).toEqual({ screen: 'labOrder', orderId: 45 });
+  //   expect(notificationTarget('/lab-orders/0')).toEqual({ screen: 'homeCollection' });
+  //   expect(notificationTarget('/lab-orders?orderId=x')).toEqual({ screen: 'homeCollection' });
+  // });
 
   it('opens the conversations when the reply names no thread', () => {
     expect(notificationTarget('/messages')).toEqual({ screen: 'messages' });
@@ -93,8 +100,9 @@ describe('notification row labels', () => {
   const LINKS = [
     '/appointments/41',
     '/appointments',
-    '/lab-orders',
-    '/lab-orders/123',
+    // HOME-COLLECTION-OFF (2026-12-08): back in the list with Home Collection.
+    // '/lab-orders',
+    // '/lab-orders/123',
     '/messages?doctor=23248&patient=2313',
     '/messages',
     '/follow-ups',

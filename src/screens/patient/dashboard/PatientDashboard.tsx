@@ -193,10 +193,11 @@ export const PatientDashboard = observer(() => {
     [drawer],
   );
   const openVitals = useCallback(() => drawer()?.navigate?.('Vitals'), [drawer]);
-  const openHomeCollection = useCallback(
-    () => drawer()?.navigate?.('HomeCollection', { screen: 'HomeCollectionList', pop: true }),
-    [drawer],
-  );
+  // HOME-COLLECTION-OFF (2026-12-08): the "Order lab test" card below is off.
+  // const openHomeCollection = useCallback(
+  //   () => drawer()?.navigate?.('HomeCollection', { screen: 'HomeCollectionList', pop: true }),
+  //   [drawer],
+  // );
   const openProfile = useCallback(
     () =>
       drawer()?.navigate?.('MainTabs', {
@@ -307,16 +308,17 @@ export const PatientDashboard = observer(() => {
         wash: 'brand',
         onPress: openFindDoctors,
       },
-      {
-        key: 'labTest',
-        label: t('dashboard.orderLabTest'),
-        hint: t('dashboard.orderLabTestHint'),
-        icon: 'home-plus-outline',
-        wash: 'teal',
-        onPress: openHomeCollection,
-      },
+      // HOME-COLLECTION-OFF (2026-12-08): not offered until Home Collection goes to the client.
+      // {
+      //   key: 'labTest',
+      //   label: t('dashboard.orderLabTest'),
+      //   hint: t('dashboard.orderLabTestHint'),
+      //   icon: 'home-plus-outline',
+      //   wash: 'teal',
+      //   onPress: openHomeCollection,
+      // },
     ],
-    [t, openFindDoctors, openHomeCollection],
+    [t, openFindDoctors],
   );
 
   const refresh = useCallback(() => {

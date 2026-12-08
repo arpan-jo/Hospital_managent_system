@@ -24,8 +24,10 @@ import HomeCollectionStackNavigator, {
 } from './HomeCollectionStackNavigator';
 import PatientVitalsIndex from '../screens/patient/vitals/PatientVitalsIndex';
 import CollectorStackNavigator, { CollectorStackParamList, CollectorTab } from './CollectorStackNavigator';
-import { CollectorProvider, useCollector } from '../screens/collector/CollectorContext';
-import { navigationRef } from './navigationRef';
+// HOME-COLLECTION-OFF (2026-12-08): collector mode is off until Home Collection goes to the client. Back on: uncomment.
+// import { CollectorProvider, useCollector } from '../screens/collector/CollectorContext';
+import { useCollector } from '../screens/collector/CollectorContext';
+// import { navigationRef } from './navigationRef';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { observer } from 'mobx-react-lite';
@@ -92,20 +94,21 @@ const COLLECTOR_ACCOUNT_KEYS = ['drawer.profile', 'drawer.notifications', 'setti
  * The one-time landing on the collector's screen — only from where sign-in puts everyone (the
  * dashboard). A notification tap that already opened an order or a message is left where it is.
  */
-const openCollector = () => {
-  const ref = navigationRef as unknown as {
-    isReady?: () => boolean;
-    getCurrentRoute?: () => { name?: string } | undefined;
-    navigate?: (name: string, params?: object) => void;
-  };
-  const go = (tries: number) => {
-    if (ref?.isReady?.()) {
-      const at = ref?.getCurrentRoute?.()?.name;
-      if (!at || at === 'DashboardTab') ref?.navigate?.('Collector', { screen: 'CollectorHome', params: { tab: 'jobs' } });
-    } else if (tries > 0) setTimeout(() => go(tries - 1), 250);
-  };
-  go(20);
-};
+// HOME-COLLECTION-OFF (2026-12-08): no collector landing while collector mode is off.
+// const openCollector = () => {
+//   const ref = navigationRef as unknown as {
+//     isReady?: () => boolean;
+//     getCurrentRoute?: () => { name?: string } | undefined;
+//     navigate?: (name: string, params?: object) => void;
+//   };
+//   const go = (tries: number) => {
+//     if (ref?.isReady?.()) {
+//       const at = ref?.getCurrentRoute?.()?.name;
+//       if (!at || at === 'DashboardTab') ref?.navigate?.('Collector', { screen: 'CollectorHome', params: { tab: 'jobs' } });
+//     } else if (tries > 0) setTimeout(() => go(tries - 1), 250);
+//   };
+//   go(20);
+// };
 
 /**
  * The patient portal's menu, in the order of the web's sidebar — every entry
@@ -166,12 +169,13 @@ const MENU_ITEMS: MenuItem[] = [
     labelKey: 'drawer.vitals',
     icon: 'heart-pulse',
   },
-  {
-    name: 'HomeCollection',
-    labelKey: 'drawer.homeCollection',
-    icon: 'home-plus-outline',
-    screen: 'HomeCollectionList',
-  },
+  // HOME-COLLECTION-OFF (2026-12-08): not in the menu until Home Collection goes to the client.
+  // {
+  //   name: 'HomeCollection',
+  //   labelKey: 'drawer.homeCollection',
+  //   icon: 'home-plus-outline',
+  //   screen: 'HomeCollectionList',
+  // },
   {
     name: 'Bills',
     labelKey: 'drawer.bills',
@@ -581,7 +585,9 @@ export const DrawerNavigator = () => {
 
   return (
     <>
-      <CollectorProvider onCollector={openCollector}>
+      {/* HOME-COLLECTION-OFF (2026-12-08): without the provider no account is asked "collector?" (no collector/Me call) and
+          everyone gets the patient's app. Back on: uncomment it and its closing tag below. */}
+      {/* <CollectorProvider onCollector={openCollector}> */}
       <Drawer.Navigator
         drawerContent={renderDrawerContent}
         screenOptions={{
@@ -608,7 +614,7 @@ export const DrawerNavigator = () => {
         <Drawer.Screen name="Bills" component={BillsStackNavigator} />
         <Drawer.Screen name="Collector" component={CollectorStackNavigator} />
       </Drawer.Navigator>
-      </CollectorProvider>
+      {/* </CollectorProvider> */}
       {/* Signed in only: a login ended elsewhere asks once to log out and sign in again. */}
       <SessionEndedDialog />
     </>

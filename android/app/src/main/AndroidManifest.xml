@@ -8,10 +8,14 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Home Collection booking: "Use my location" picks the patient's area and fills the
          address, only when tapped. Approximate is enough; precise helps the collector. -->
+    <!-- HOME-COLLECTION-OFF (2026-12-08): only Home Collection and collector mode ask for the location. Back on: uncomment.
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    -->
     <!-- Collector mode: a short buzz when a new job comes in, as the portal's page does. -->
+    <!-- HOME-COLLECTION-OFF (2026-12-08): back on with collector mode.
     <uses-permission android:name="android.permission.VIBRATE" />
+    -->
 
     <application
       android:name=".MainApplication"
