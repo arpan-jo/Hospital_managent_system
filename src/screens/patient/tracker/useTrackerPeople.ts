@@ -47,6 +47,8 @@ export const useTrackerPeople = () => {
     error,
     retry: () => load('initial'),
     refresh: () => load('refresh'),
+    /** Read again without a spinner; a failure keeps what is shown. */
+    reload: () => load('quiet'),
   };
 };
 

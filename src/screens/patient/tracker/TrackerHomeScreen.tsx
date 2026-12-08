@@ -20,7 +20,8 @@ import { useTrackerPeople } from './useTrackerPeople';
 /**
  * Visit Tracker — where the patient (and each family member on the account)
  * is in the hospital now and when their reports will be ready. With one person
- * on the account, that person's visits open straight away.
+ * on the account, that person's visits open straight away. Opened from Home,
+ * so its header goes back there.
  */
 export const TrackerHomeScreen = () => {
   const theme = useTheme();
@@ -80,7 +81,7 @@ export const TrackerHomeScreen = () => {
   if (only) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={container}>
-        <ScreenHeader title={t('tracker.title')} subtitle={only?.patientName ?? ''} leading="menu" />
+        <ScreenHeader title={t('tracker.title')} subtitle={only?.patientName ?? ''} leading="back" />
         <TrackerVisitBody patientId={only?.patientId ?? 0} />
       </SafeAreaView>
     );
@@ -102,7 +103,7 @@ export const TrackerHomeScreen = () => {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={container}>
-      <ScreenHeader title={t('tracker.title')} subtitle={t('tracker.subtitle')} leading="menu" />
+      <ScreenHeader title={t('tracker.title')} subtitle={t('tracker.subtitle')} leading="back" />
       <FlatList
         data={ready ? people : []}
         keyExtractor={(item, index) => `${item?.patientId ?? 'p'}-${index}`}

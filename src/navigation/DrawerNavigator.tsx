@@ -167,12 +167,7 @@ const MENU_ITEMS: MenuItem[] = [
     tab: 'ReportsTab',
     screen: 'ReportsHome',
   },
-  {
-    name: 'Tracker',
-    labelKey: 'drawer.tracker',
-    icon: 'timeline-clock-outline',
-    screen: 'TrackerHome',
-  },
+  // Visit Tracker has no menu item: Home's card is the way in (2026-12-08).
   {
     name: 'Vitals',
     labelKey: 'drawer.vitals',

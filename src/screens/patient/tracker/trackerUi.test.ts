@@ -1,11 +1,13 @@
 import { TrackerPerson, TrackerStep, TrackerTest, TrackerVisit, TrackerWhereNow } from '@app/core';
 import {
   captionKeyOf,
+  cardHintOf,
   dayKindOf,
   dayText,
   dayTileOf,
   hasOpenReports,
   initialsOf,
+  isLiveVisit,
   latestDayOf,
   personNoteOf,
   roomText,
@@ -18,6 +20,7 @@ import {
   testIconOf,
   testStatusOf,
   testWhenOf,
+  trackerCardOf,
   visitDaysOf,
   whenText,
 } from './trackerUi';
@@ -322,5 +325,62 @@ describe('people', () => {
     expect(initialsOf('Md. Abdul Karim')).toBe('MK');
     expect(initialsOf('ayesha')).toBe('A');
     expect(initialsOf('')).toBe('?');
+  });
+});
+
+describe('Home card', () => {
+  const person = (fields: Partial<TrackerPerson>): TrackerPerson => ({
+    patientId: 1,
+    uhid: '2611',
+    patientName: 'Rahim Uddin',
+    lastAt: '2026-12-08T11:40:00',
+    testTotal: 2,
+    testReported: 0,
+    testDelivered: 0,
+    whereNow: where({ group: 'InLab', code: 'InLab' }),
+    ...fields,
+  });
+
+  it('counts a visit with tests on the way, or a report at the desk, as going on for a week after its last step', () => {
+    expect(isLiveVisit(person({}), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ whereNow: where({ code: 'WaitingSample' }) }), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ whereNow: where({ group: 'ReadyDelivery', code: 'Finalized' }) }), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ lastAt: '2026-12-01T09:00:00' }), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ lastAt: '2026-11-30T09:00:00' }), TODAY)).toBe(false);
+  });
+
+  it('leaves out finished visits, bare registrations and anything unreadable', () => {
+    expect(isLiveVisit(person({ whereNow: where({ group: 'AllDelivered' }) }), TODAY)).toBe(false);
+    expect(isLiveVisit(person({ whereNow: where({ group: 'Registered' }) }), TODAY)).toBe(false);
+    expect(isLiveVisit(person({ lastAt: '' }), TODAY)).toBe(false);
+    expect(isLiveVisit(null, TODAY)).toBe(false);
+  });
+
+  it("counts the doctor's queue only on the day itself", () => {
+    const queued = where({ group: 'Opd', code: 'Opd', label: 'Waiting for doctor' });
+    expect(isLiveVisit(person({ whereNow: queued }), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ whereNow: where({ ...queued, label: 'With doctor' }) }), TODAY)).toBe(true);
+    expect(isLiveVisit(person({ whereNow: where({ ...queued, label: 'Seen by doctor' }) }), TODAY)).toBe(false);
+    expect(isLiveVisit(person({ whereNow: queued, lastAt: '2026-12-07T18:00:00' }), TODAY)).toBe(false);
+    expect(isLiveVisit(person({ whereNow: queued, lastAt: '2026-12-09T10:00:00' }), TODAY)).toBe(false);
+  });
+
+  it('shows the newest visit going on and counts the rest', () => {
+    const done = person({ patientId: 1, whereNow: where({ group: 'AllDelivered' }) });
+    const abir = person({ patientId: 2, patientName: 'Abir' });
+    const rahim = person({ patientId: 3, lastAt: '2026-12-06T10:00:00' });
+    expect(trackerCardOf([done, abir, rahim], TODAY)).toEqual({ person: abir, day: 'today', more: 1 });
+    expect(trackerCardOf([rahim], TODAY)).toEqual({ person: rahim, day: 'past', more: 0 });
+    expect(trackerCardOf([done], TODAY)).toEqual({ person: null, day: 'all', more: 0 });
+    expect(trackerCardOf(null, TODAY)).toEqual({ person: null, day: 'all', more: 0 });
+  });
+
+  it('keeps only the hints that send the patient somewhere', () => {
+    const sample = stageOf(where({ code: 'WaitingSample', room: '105' }));
+    expect(cardHintOf(sample, '105', t)).toBe('tracker.hint.sampleRoom {"room":"tracker.room {\\"room\\":\\"105\\"}"}');
+    expect(cardHintOf(stageOf(where({ group: 'ReadyDelivery' })), '', t)).toBe('tracker.hint.collect {"room":""}');
+    expect(cardHintOf(stageOf(where({ code: 'InLab' })), '', t)).toBe('');
+    expect(cardHintOf(stageOf(where({ group: 'AllDelivered' })), '', t)).toBe('');
+    expect(cardHintOf(null, '', t)).toBe('');
   });
 });

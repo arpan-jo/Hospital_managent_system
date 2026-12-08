@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {
   AppointmentSummary,
+  TrackerPerson,
   dayPeriod,
   formatLongDate,
   formatTaka,
@@ -37,6 +38,7 @@ import { TAB_BAR_CLEARANCE } from '../../../navigation/tabBarLayout';
 import TodayMedicinesPanel, { TodayMedicinesSummary } from '../myPrescriptions/TodayMedicinesPanel';
 import TodayQueueCard from '../appointments/TodayQueueCard';
 import { useTodayQueue } from '../appointments/useTodayQueue';
+import { useTrackerPeople } from '../tracker/useTrackerPeople';
 import {
   AllClearRow,
   MedicinesSummaryCard,
@@ -48,6 +50,7 @@ import {
 } from './DashboardTiles';
 import NextAppointmentCard from './NextAppointmentCard';
 import { useDashboard } from './useDashboard';
+import VisitTrackerCard from './VisitTrackerCard';
 
 /** How far the next-appointment card reaches up over the header. */
 const OVERLAP = 56;
@@ -112,6 +115,7 @@ export const PatientDashboard = observer(() => {
             onAction: viewModel?.retry,
           };
   const queue = useTodayQueue();
+  const tracker = useTrackerPeople();
   const palette = aiPalette(theme);
   const ink = palette.onGradient;
   // Light text over the wash, in light and dark alike.
@@ -193,6 +197,27 @@ export const PatientDashboard = observer(() => {
     [drawer],
   );
   const openVitals = useCallback(() => drawer()?.navigate?.('Vitals'), [drawer]);
+  // Home is the only way into the Visit Tracker. A visit going on opens on its
+  // person; with one person on the account the tracker opens on them anyway.
+  const openTracker = useCallback(
+    () => drawer()?.navigate?.('Tracker', { screen: 'TrackerHome', pop: true }),
+    [drawer],
+  );
+  const trackerPeople = tracker.people;
+  const openTrackerFor = useCallback(
+    (person: TrackerPerson | null) => {
+      if (!person?.patientId || (trackerPeople?.length ?? 0) <= 1) {
+        openTracker();
+        return;
+      }
+      drawer()?.navigate?.('Tracker', {
+        screen: 'TrackerVisit',
+        params: { patientId: person.patientId, name: person?.patientName ?? '' },
+        initial: false,
+      });
+    },
+    [drawer, openTracker, trackerPeople],
+  );
   // HOME-COLLECTION-OFF (2026-12-08): the "Order lab test" card below is off.
   // const openHomeCollection = useCallback(
   //   () => drawer()?.navigate?.('HomeCollection', { screen: 'HomeCollectionList', pop: true }),
@@ -248,7 +273,8 @@ export const PatientDashboard = observer(() => {
         value: String(pendingReports ?? 0),
         icon: 'file-clock-outline',
         tone: 'amber',
-        onPress: openReports,
+        // Where each waiting report is now and when it will be ready.
+        onPress: openTracker,
       },
       {
         key: 'ready',
@@ -278,7 +304,7 @@ export const PatientDashboard = observer(() => {
         onPress: openMessages,
       },
     ],
-    [t, pendingReports, readyReports, dueTotal, unreadMessages, openReports, openBills, openMessages],
+    [t, pendingReports, readyReports, dueTotal, unreadMessages, openTracker, openReports, openBills, openMessages],
   );
 
   const shortcuts: QuickActionItem[] = useMemo(
@@ -324,7 +350,8 @@ export const PatientDashboard = observer(() => {
   const refresh = useCallback(() => {
     viewModel.refresh();
     queue.refresh();
-  }, [viewModel, queue]);
+    tracker.reload();
+  }, [viewModel, queue, tracker]);
 
   // Once the wash has scrolled away, the light status bar would sit on the page:
   // a strip of the brand colour takes its place behind it.
@@ -426,6 +453,8 @@ export const PatientDashboard = observer(() => {
 
           {/* Today's tokens, when there is a visit today — as the portal puts them up top. */}
           <TodayQueueCard entries={queue.entries} />
+
+          <VisitTrackerCard people={tracker.people} onOpen={openTrackerFor} />
 
           <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
 

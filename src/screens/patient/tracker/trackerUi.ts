@@ -299,6 +299,59 @@ export const stepTimeText = (step: TrackerStep, visitDate: string, months: strin
 /** The day a person's tracker opens on: their latest activity. '' = let the backend show every visit. */
 export const latestDayOf = (person: TrackerPerson | null | undefined): string => toISODateFromApi(person?.lastAt);
 
+/** After its last step, a visit stays "going on" on the Home card this many days; older ones are on the tracker itself. */
+export const LIVE_VISIT_DAYS = 7;
+
+const LIVE_TONES: TrackerTone[] = ['waiting', 'progress', 'ready'];
+
+/** Whole days from `from` to `to` ("YYYY-MM-DD"); NaN when either is unreadable. */
+const daysBetween = (from: string, to: string): number => {
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  return Math.round((new Date(ty, tm - 1, td).getTime() - new Date(fy, fm - 1, fd).getTime()) / 86400000);
+};
+
+/**
+ * Whether a person's visit is going on, for the Home card: a test waiting, in
+ * the lab or a report waiting at the desk, with a step in the last week; or
+ * the doctor's queue today. A booking still ahead is the next-appointment
+ * card's, and a finished or older visit is left to the tracker itself.
+ */
+export const isLiveVisit = (person: TrackerPerson | null | undefined, today: string): boolean => {
+  const last = latestDayOf(person);
+  if (!last || !today) return false;
+  const day = dayKindOf(last, today);
+  const current = stageOf(person?.whereNow, day);
+  if (!LIVE_TONES.includes(current.tone)) return false;
+  if (person?.whereNow?.group === 'Opd') return day === 'today';
+  const age = daysBetween(last, today);
+  return Number.isFinite(age) && age <= LIVE_VISIT_DAYS;
+};
+
+/** What the Home card shows: the newest visit going on (the List is newest first), and how many more there are. */
+export const trackerCardOf = (
+  people: TrackerPerson[] | null | undefined,
+  today: string,
+): { person: TrackerPerson | null; day: TrackerDay; more: number } => {
+  const live = (people ?? []).filter(person => isLiveVisit(person, today));
+  const person = live[0] ?? null;
+  return { person, day: person ? dayKindOf(latestDayOf(person), today) : 'all', more: Math.max(0, live.length - 1) };
+};
+
+/** On the Home card only the hints that ask the patient to go somewhere; the rest point at the tracker's own lists. */
+const CARD_HINT_KEYS = [
+  'tracker.hint.sample',
+  'tracker.hint.sampleRoom',
+  'tracker.hint.imaging',
+  'tracker.hint.imagingRoom',
+  'tracker.hint.collect',
+  'tracker.hint.collectRoom',
+  'tracker.hint.waitTurn',
+];
+
+export const cardHintOf = (current: TrackerStage | null | undefined, room: string, t: Translate): string =>
+  current?.hintKey && CARD_HINT_KEYS.includes(current.hintKey) ? t(current.hintKey, { room: roomText(room, t) }) : '';
+
 /** The line under a person's status on the list. */
 export const personNoteOf = (person: TrackerPerson, months: string[], t: Translate): string => {
   if ((person?.testTotal ?? 0) > 0 && person?.whereNow?.group !== 'AllDelivered') {

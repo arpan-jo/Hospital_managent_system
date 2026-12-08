@@ -12,7 +12,7 @@ export type TrackerStackParamList = {
 
 const Stack = createNativeStackNavigator<TrackerStackParamList>();
 
-/** Nested inside the drawer's "Visit Tracker" screen — its own back stack, own headers. */
+/** The drawer's "Tracker" screen, opened from Home's card (it has no menu item) — its own back stack, own headers. */
 export const TrackerStackNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="TrackerHome" component={TrackerHomeScreen} />
