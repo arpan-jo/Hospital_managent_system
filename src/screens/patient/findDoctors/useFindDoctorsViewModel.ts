@@ -311,6 +311,8 @@ export const useFindDoctorsViewModel = () => {
   return {
     searchQuery,
     setSearchQuery,
+    /** Typed, but the 400 ms pause before it is searched has not passed yet. */
+    isSearchPending: searchQuery !== debouncedSearch,
     filters,
     setDepartment,
     applyFilters,

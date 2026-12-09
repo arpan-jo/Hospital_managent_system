@@ -161,7 +161,7 @@
       "othersOnly": "{{count}} doctor for you",
       "othersOnly_plural": "{{count}} doctors for you",
       "noMatch": "No matching doctor is available right now",
-      "noMatchHint": "Browse the list below, or describe your symptoms differently.",
+      "noMatchHint": "Go back to see all doctors, or describe your symptoms differently.",
       "newSearch": "New search",
       "disclaimer": "AI suggestion only — not a diagnosis",
       "notices": {
@@ -172,7 +172,13 @@
         "recordFailed": "Recording didn't start — please try again"
       },
       "listen": "Listen to the suggestion",
-      "stopListening": "Stop"
+      "stopListening": "Stop",
+      "entryTitle": "Not sure which doctor?",
+      "entrySubtitle": "Describe your symptoms — AI Doctor Match suggests the specialist",
+      "pageTitle": "Tell us how you feel",
+      "pageSubtitle": "AI suggests the right specialist and doctors you can book.",
+      "speakButton": "Speak",
+      "startWith": "Or start with"
     },
     "all": "All",
     "allDoctors": "All doctors",
@@ -193,7 +199,15 @@
     "allDepartments": "All Departments",
     "availableOn": "Available on",
     "anyDay": "Any Day",
-    "today": "Today"
+    "today": "Today",
+    "searching": "Searching…",
+    "doctorCount": "{{count}} doctor",
+    "doctorCount_plural": "{{count}} doctors",
+    "forQuery": "for “{{query}}”",
+    "noMatchFor": "No doctor matches “{{query}}”",
+    "noMatchForHint": "Check the spelling, or search by a specialty such as Cardiology.",
+    "clearSearch": "Clear search",
+    "closeSearch": "Close search"
   },
   "appointments": {
     "queueTitle": "Today's queue",
@@ -426,7 +440,7 @@
     "6": "Saturday"
   },
   "tabs": {
-    "findDoctors": "Find Doctors",
+    "findDoctors": "Doctors",
     "reports": "Reports",
     "appointments": "Appointments",
     "profile": "Profile",
@@ -1044,6 +1058,12 @@
     "reportsReady": "{{ready}} of {{total}} reports ready",
     "lastUpdateOn": "Last update {{date}}",
     "todaySoFar": "Today so far",
+    "updated": "Updated {{when}}",
+    "etaReady": "Report ready by {{when}}",
+    "etaReady_plural": "All reports ready by {{when}}",
+    "etaLate": "{{count}} report is running late",
+    "etaLate_plural": "{{count}} reports are running late",
+    "stopBy": "by {{when}}",
     "whatHappened": "What happened",
     "now": {
       "waitingSample": "Please give your sample",
@@ -1202,7 +1222,7 @@
     "overview": "Overview",
     "reportsPending": "Reports pending",
     "trackerMore": "+{{count}} more",
-    "trackerHint": "See where your tests are and when reports will be ready",
+    "trackerHint": "Goes live on your next visit: where to go next, and when each report will be ready.",
     "reportsReady": "Reports ready",
     "billsDue": "Bills due",
     "unreadMessages": "Unread messages",

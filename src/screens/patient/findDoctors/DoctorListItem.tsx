@@ -13,6 +13,7 @@ import { CustomAvatar, CustomButton, fontFamilies } from '@app/ui';
 import { withAlpha } from '../../../components/ai/aiPalette';
 import { DAY_ORDER, dayIndexOf, todayAbbr } from './weekdays';
 import RatingChip from './reviews/RatingChip';
+import { repeatsSpecialty } from './doctorText';
 
 /** The green of "this doctor can be booked" — a status colour, the same in both themes. */
 export const AVAILABLE_COLOR = '#1B9C5D';
@@ -20,20 +21,6 @@ export const AVAILABLE_COLOR = '#1B9C5D';
 /** "৳1,200". */
 export const taka = (amount?: number | null): string =>
   `৳${groupThousands(amount ?? 0)}`;
-
-/** One line of the facts panel: a small icon tile, then the fact. */
-const FactRow = ({ icon, children }: { icon: string; children: React.ReactNode }) => {
-  const theme = useTheme();
-
-  return (
-    <View style={styles.factRow}>
-      <View style={[styles.factIcon, { backgroundColor: theme.colors.surface }]}>
-        <Icon name={icon} size={13} color={theme.colors.primary} />
-      </View>
-      {children}
-    </View>
-  );
-};
 
 /**
  * The week on one line, Monday first, as a strip of day tiles: the days the
@@ -50,11 +37,12 @@ const WeekdayRow = memo<{ days: string[] }>(function WeekdayRow({ days }) {
 
   if (openDays.size === 0) {
     return (
-      <FactRow icon="calendar-month-outline">
-        <Text numberOfLines={1} style={[styles.factText, { color: theme.colors.onSurfaceVariant }]}>
+      <View style={styles.metaRow}>
+        <Icon name="calendar-month-outline" size={14} color={theme.colors.onSurfaceVariant} />
+        <Text numberOfLines={1} style={[styles.metaText, { color: theme.colors.onSurfaceVariant }]}>
           {t('findDoctors.scheduleNotPublished')}
         </Text>
-      </FactRow>
+      </View>
     );
   }
 
@@ -63,49 +51,47 @@ const WeekdayRow = memo<{ days: string[] }>(function WeekdayRow({ days }) {
     .join(', ');
 
   return (
-    <FactRow icon="calendar-month-outline">
-      <View
-        accessible
-        accessibilityLabel={t('findDoctors.availableOnDays', { days: openDayNames })}
-        style={styles.weekRow}
-      >
-        {DAY_ORDER.map(day => {
-          const isOpen = openDays.has(day);
-          const isToday = isOpen && day === today;
+    <View
+      accessible
+      accessibilityLabel={t('findDoctors.availableOnDays', { days: openDayNames })}
+      style={styles.weekRow}
+    >
+      {DAY_ORDER.map(day => {
+        const isOpen = openDays.has(day);
+        const isToday = isOpen && day === today;
 
-          return (
-            <View
-              key={day}
+        return (
+          <View
+            key={day}
+            style={[
+              styles.weekDayTile,
+              isOpen && {
+                backgroundColor: isToday
+                  ? theme.colors.primary
+                  : withAlpha(theme.colors.primary, 0.1),
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
               style={[
-                styles.weekDayTile,
-                isOpen && {
-                  backgroundColor: isToday
+                styles.weekDay,
+                isOpen ? styles.weekDayOpen : styles.weekDayClosed,
+                {
+                  color: isToday
+                    ? theme.colors.onPrimary
+                    : isOpen
                     ? theme.colors.primary
-                    : withAlpha(theme.colors.primary, 0.1),
+                    : theme.colors.onSurfaceVariant,
                 },
               ]}
             >
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.weekDay,
-                  isOpen ? styles.weekDayOpen : styles.weekDayClosed,
-                  {
-                    color: isToday
-                      ? theme.colors.onPrimary
-                      : isOpen
-                      ? theme.colors.primary
-                      : theme.colors.onSurfaceVariant,
-                  },
-                ]}
-              >
-                {t(`days.${dayIndexOf(day)}`)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    </FactRow>
+              {t(`days.${dayIndexOf(day)}`)}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 });
 
@@ -115,6 +101,12 @@ interface DoctorListItemProps {
   onOpen: (doctor: PortalDoctor) => void;
 }
 
+/**
+ * A doctor in the directory: who they are and what they practise, the days
+ * they sit, the fee and the way to book. Only what the doctor has is shown —
+ * a department that repeats the specialty, or a location never given, takes no
+ * line — so more doctors fit on a screen.
+ */
 export const DoctorListItem = memo<DoctorListItemProps>(
   function DoctorListItem({ doctor, onOpen }) {
     const theme = useTheme();
@@ -128,6 +120,14 @@ export const DoctorListItem = memo<DoctorListItemProps>(
     const isAvailable = Boolean(doctor?.isAvailable);
     const experienceYears = doctor?.experienceYears ?? 0;
     const fee = doctor?.consultationFee ?? 0;
+
+    const specialty = doctor?.specialty?.trim() || '';
+    const department = doctor?.departmentName?.trim() || '';
+    // The specialty leads; the department follows it only when it adds something.
+    const field = specialty || department;
+    const extraDepartment =
+      specialty && department && !repeatsSpecialty(specialty, department) ? department : '';
+    const location = doctor?.location?.trim() || '';
 
     return (
       <Pressable
@@ -143,14 +143,12 @@ export const DoctorListItem = memo<DoctorListItemProps>(
       >
         <View style={styles.topRow}>
           <View style={styles.avatarWrap}>
-            <View style={[styles.avatarRing, { borderColor: withAlpha(theme.colors.primary, 0.18) }]}>
-              <CustomAvatar
-                type={photoUri ? 'image' : 'text'}
-                value={photoUri || initialsFrom}
-                fallback={initialsFrom}
-                size={54}
-              />
-            </View>
+            <CustomAvatar
+              type={photoUri ? 'image' : 'text'}
+              value={photoUri || initialsFrom}
+              fallback={initialsFrom}
+              size={50}
+            />
             <View
               accessible
               accessibilityLabel={t(isAvailable ? 'findDoctors.available' : 'findDoctors.notAvailable')}
@@ -165,17 +163,19 @@ export const DoctorListItem = memo<DoctorListItemProps>(
           </View>
 
           <View style={styles.info}>
-            <Text numberOfLines={1} style={[styles.name, { color: theme.colors.onSurface }]}>
+            {/* Titles make names long ("Assoc. Prof. Dr. Md. …"): two lines before it is cut. */}
+            <Text numberOfLines={2} style={[styles.name, { color: theme.colors.onSurface }]}>
               {doctor?.fullName || t('common.na')}
             </Text>
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.specialty,
-                { color: doctor?.specialty ? theme.colors.primary : theme.colors.onSurfaceVariant },
-              ]}
-            >
-              {doctor?.specialty || t('findDoctors.specialtyNotListed')}
+            <Text numberOfLines={1} style={styles.field}>
+              <Text style={{ color: field ? theme.colors.primary : theme.colors.onSurfaceVariant }}>
+                {field || t('findDoctors.specialtyNotListed')}
+              </Text>
+              {extraDepartment ? (
+                <Text style={[styles.department, { color: theme.colors.onSurfaceVariant }]}>
+                  {` · ${extraDepartment}`}
+                </Text>
+              ) : null}
             </Text>
             {experienceYears > 0 || doctor?.reviewCount ? (
               <View style={styles.pillRow}>
@@ -195,30 +195,19 @@ export const DoctorListItem = memo<DoctorListItemProps>(
           <Icon name="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
         </View>
 
-        {/* The same three facts on every card, with quiet fallbacks — as on the portal. */}
-        <View style={[styles.facts, { backgroundColor: theme.colors.background }]}>
-          <FactRow icon="hospital-building">
-            <Text numberOfLines={1} style={[styles.factText, { color: theme.colors.onSurface }]}>
-              {doctor?.departmentName || t('findDoctors.departmentNotListed')}
-            </Text>
-          </FactRow>
-
+        <View style={styles.meta}>
           <WeekdayRow days={isAvailable ? doctor?.availableDays ?? [] : []} />
-
-          <FactRow icon="map-marker-outline">
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.factText,
-                { color: doctor?.location ? theme.colors.onSurface : theme.colors.onSurfaceVariant },
-              ]}
-            >
-              {doctor?.location || t('findDoctors.locationNotListed')}
-            </Text>
-          </FactRow>
+          {location ? (
+            <View style={styles.metaRow}>
+              <Icon name="map-marker-outline" size={14} color={theme.colors.onSurfaceVariant} />
+              <Text numberOfLines={1} style={[styles.metaText, { color: theme.colors.onSurface }]}>
+                {location}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
-        <View style={styles.bottomRow}>
+        <View style={[styles.bottomRow, { borderTopColor: theme.colors.outlineVariant }]}>
           {fee > 0 ? (
             <Text style={[styles.fee, { color: theme.colors.primary }]}>
               {taka(fee)}
@@ -251,10 +240,10 @@ export const DoctorListItem = memo<DoctorListItemProps>(
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     padding: 14,
-    marginBottom: 14,
+    marginBottom: 12,
     boxShadow: '0px 4px 14px rgba(21, 30, 79, 0.06)',
   },
   topRow: {
@@ -266,18 +255,13 @@ const styles = StyleSheet.create({
   avatarWrap: {
     alignSelf: 'flex-start',
   },
-  avatarRing: {
-    borderWidth: 2,
-    borderRadius: 31,
-    padding: 2,
-  },
   statusDot: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 15,
-    height: 15,
-    borderRadius: 8,
+    right: -1,
+    bottom: -1,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     borderWidth: 2.5,
   },
   info: {
@@ -287,10 +271,13 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 16,
   },
-  specialty: {
+  field: {
     fontFamily: fontFamilies.medium,
-    fontSize: 12.5,
-    marginTop: 2,
+    fontSize: 13,
+    marginTop: 3,
+  },
+  department: {
+    fontFamily: fontFamilies.regular,
   },
   pillRow: {
     flexDirection: 'row',
@@ -312,31 +299,21 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 10.5,
   },
-  facts: {
-    borderRadius: 14,
-    padding: 10,
+  meta: {
     gap: 8,
     marginTop: 12,
   },
-  factRow: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  factIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  factText: {
+  metaText: {
     flex: 1,
     fontFamily: fontFamilies.regular,
     fontSize: 12.5,
   },
   weekRow: {
-    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -364,10 +341,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
   },
   fee: {
     fontFamily: fontFamilies.bold,
-    fontSize: 18,
+    fontSize: 17,
   },
   feeUnit: {
     fontFamily: fontFamilies.regular,

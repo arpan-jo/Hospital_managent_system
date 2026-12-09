@@ -74,9 +74,10 @@ const SectionTitle = ({ children, action, onAction }: { children: string; action
 
 /**
  * Home — the portal's patient dashboard, laid out for a phone: a greeting and
- * the way to a doctor on the brand wash, the next visit floating over it,
- * today's queue, the Visit Tracker with today's medicines in a line, what
- * waits on the patient (reports, money owed, messages — only what is not
+ * the way to a doctor on the brand wash, the next visit floating over it (or,
+ * while a hospital visit is going on, the Visit Tracker, with the next visit
+ * below), today's queue, the Visit Tracker and today's medicines in a line,
+ * what waits on the patient (reports, money owed, messages — only what is not
  * nought), the quick ways in, and today's medicines in short. Every figure is
  * the one the portal works out, from the same lists.
  */
@@ -351,10 +352,26 @@ export const PatientDashboard = observer(() => {
     [],
   );
 
-  // A visit going on gets the tracker's own coloured card; at rest the tracker
-  // and today's medicines share one card, a line each.
+  // A visit going on puts the tracker's coloured card first; at rest it is a
+  // calm card after the next appointment. Each is a card of its own, and so
+  // is today's medicines line.
   const trackerLive = Boolean(trackerCardOf(tracker?.people ?? [], toISODate(new Date()))?.person);
-  const hasMedsLine = (Number(medsSummary?.total) || 0) > 0;
+  const trackerCard = (
+    <VisitTrackerCard
+      people={tracker?.people ?? []}
+      loaded={!tracker?.isLoading && tracker?.error === null}
+      onOpen={openTrackerFor}
+    />
+  );
+  const nextCard = (
+    <NextAppointmentCard
+      next={viewModel.next}
+      isLoading={viewModel.isLoading}
+      onOpen={openAppointment}
+      onSeeAll={openAppointments}
+      onBook={openFindDoctors}
+    />
+  );
 
   const refresh = useCallback(() => {
     viewModel.refresh();
@@ -451,13 +468,8 @@ export const PatientDashboard = observer(() => {
             bodyY.current = event?.nativeEvent?.layout?.y ?? 0;
           }}
         >
-          <NextAppointmentCard
-            next={viewModel.next}
-            isLoading={viewModel.isLoading}
-            onOpen={openAppointment}
-            onSeeAll={openAppointments}
-            onBook={openFindDoctors}
-          />
+          {/* While a visit is going on, where it stands comes first; the next appointment waits below. */}
+          {trackerLive ? trackerCard : nextCard}
 
           {viewModel?.allFailed && !viewModel?.isLoading ? (
             <View style={[styles.failed, { backgroundColor: theme.colors.errorContainer }]}>
@@ -476,19 +488,14 @@ export const PatientDashboard = observer(() => {
 
           {trackerLive ? (
             <>
-              <VisitTrackerCard people={tracker?.people ?? []} onOpen={openTrackerFor} />
               <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
+              {nextCard}
             </>
           ) : (
-            <View style={[styles.pair, { backgroundColor: theme.colors.surface }]}>
-              <VisitTrackerCard people={tracker?.people ?? []} onOpen={openTrackerFor} embedded />
-              {hasMedsLine ? (
-                <>
-                  <View style={[styles.pairLine, { backgroundColor: theme.colors.outlineVariant }]} />
-                  <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} embedded />
-                </>
-              ) : null}
-            </View>
+            <>
+              {trackerCard}
+              <MedicinesSummaryCard summary={medsSummary} onPress={goToMedicines} />
+            </>
           )}
 
           {/* Only what is not nought; one line when nothing is; nothing said before the lists are read. */}
@@ -610,13 +617,6 @@ const styles = StyleSheet.create({
   },
   medsSection: {
     gap: 14,
-  },
-  pair: {
-    borderRadius: 22,
-    paddingHorizontal: 14,
-  },
-  pairLine: {
-    height: StyleSheet.hairlineWidth,
   },
   attentionLoading: {
     height: 64,

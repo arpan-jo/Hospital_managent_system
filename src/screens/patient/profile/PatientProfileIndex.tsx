@@ -117,7 +117,8 @@ export const PatientProfileIndex = observer(() => {
         edges={['top', 'left', 'right']}
         style={[styles.container, { backgroundColor: theme.colors.background }]}
       >
-        <ScreenHeader title={t('patientProfile.title')} leading="menu" />
+        {/* Profile has no tab button — it is opened from the avatar or the drawer, so it goes back. */}
+        <ScreenHeader title={t('patientProfile.title')} leading="back" />
         {viewModel.isProfileLoading ? (
           <View style={styles.stateWrap}>
             <ActivityIndicator size="small" color={theme.colors.primary} />
@@ -159,7 +160,7 @@ export const PatientProfileIndex = observer(() => {
     >
       <ScreenHeader
         title={t('patientProfile.title')}
-        leading="menu"
+        leading="back"
         right={
           <Menu
             visible={menuVisible}

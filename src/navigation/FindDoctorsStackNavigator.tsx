@@ -2,10 +2,13 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import PatientFindDoctorIndex from '../screens/patient/findDoctors/PatientFindDoctorIndex';
 import DoctorDetails from '../screens/patient/findDoctors/DoctorDetails';
+import AiDoctorMatchScreen from '../screens/patient/findDoctors/aiFinder/AiDoctorMatchScreen';
 import BookingSuccessScreen from '../screens/patient/bookAppointment/BookingSuccessScreen';
 export type FindDoctorsStackParamList = {
   /** `focusSearch`, a fresh number each time: the search field takes the keyboard (Home's search). */
   PatientFindDoctorIndex: { focusSearch?: number } | undefined;
+  /** AI Doctor Match: the patient says how they feel, AI suggests the doctors. */
+  AiDoctorMatch: undefined;
   /** The doctor's `employeeId` — everything else about them is read by it. */
   DoctorDetails: { employeeId: number };
   /** Filled from the booking the API just confirmed. */
@@ -32,12 +35,13 @@ export type FindDoctorsStackParamList = {
 const Stack = createNativeStackNavigator<FindDoctorsStackParamList>();
 
 /**
- * The Find Doctors tab: the directory, a doctor's page — where the visit is
- * booked — and the screen a placed booking lands on.
+ * The Find Doctors tab: the directory, AI Doctor Match, a doctor's page — where
+ * the visit is booked — and the screen a placed booking lands on.
  */
 export const FindDoctorsStackNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="PatientFindDoctorIndex" component={PatientFindDoctorIndex} />
+    <Stack.Screen name="AiDoctorMatch" component={AiDoctorMatchScreen} />
     <Stack.Screen name="DoctorDetails" component={DoctorDetails} />
     {/* No swipe back: the booking is placed, and there is nothing behind it to
         return to. Android's Back is handled on the screen. */}

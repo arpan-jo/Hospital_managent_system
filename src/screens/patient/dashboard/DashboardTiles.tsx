@@ -121,10 +121,8 @@ export const AllClearRow = memo(function AllClearRow() {
 export const MedicinesSummaryCard = memo<{
   summary: TodayMedicinesSummary | null;
   onPress: () => void;
-  /** A row inside another card (the Visit Tracker's) rather than a card of its own. */
-  embedded?: boolean;
 }>(
-  function MedicinesSummaryCard({ summary, onPress, embedded = false }) {
+  function MedicinesSummaryCard({ summary, onPress }) {
     const theme = useAppTheme();
     const { t } = useTranslation();
     const brand = useTone('brand');
@@ -152,7 +150,7 @@ export const MedicinesSummaryCard = memo<{
         accessibilityLabel={[t('dashboard.todayMedicines'), line, next].filter(Boolean).join(', ')}
         style={({ pressed }) => [
           styles.medsCard,
-          embedded ? styles.medsRow : { backgroundColor: theme.colors.surface },
+          { backgroundColor: theme.colors.surface },
           { opacity: pressed ? 0.85 : 1 },
         ]}
       >
@@ -337,10 +335,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
     fontSize: 12.5,
     marginTop: 1,
-  },
-  medsRow: {
-    borderRadius: 0,
-    paddingHorizontal: 0,
   },
   list: {
     borderRadius: 22,

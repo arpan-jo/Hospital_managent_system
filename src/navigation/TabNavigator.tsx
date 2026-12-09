@@ -6,7 +6,7 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { fontFamilies } from '@app/ui';
 import { NavigatorScreenParams } from '@react-navigation/native';
@@ -23,6 +23,7 @@ import ReportsStackNavigator, {
   ReportsStackParamList,
 } from './ReportsStackNavigator';
 import PatientDashboard from '../screens/patient/dashboard/PatientDashboard';
+import StethoscopeIcon from '../components/StethoscopeIcon';
 
 export type TabParamList = {
   /** The portal's dashboard — where the app opens, as the portal does since 2026-11-07. */
@@ -36,18 +37,26 @@ export type TabParamList = {
 type TabConfig = {
   name: keyof TabParamList;
   titleKey: string;
-  /** MaterialCommunityIcons names — outlined at rest, filled when the tab is open. */
-  icon: string;
-  activeIcon: string;
+  /**
+   * Ionicons names — outlined at rest, filled when the tab is open — or the
+   * drawn stethoscope, which Ionicons lacks.
+   */
+  icon: { outline: string; filled: string } | 'stethoscope';
   component: React.ComponentType<any>;
+  /**
+   * A route with no button: the header avatar, the drawer, links and the
+   * "complete your profile" prompt still open it.
+   */
+  hidden?: boolean;
 };
 
 /**
- * The tab bar — Home, Find Doctors, Appointments, Reports, Profile. Home comes
- * first, so the app opens on it, as the portal opens on its dashboard. Each tab
- * is labelled after the screen it actually shows; the route names stay as they
- * were so existing `navigate('MainTabs', { screen: ... })` calls keep working
- * (`HomeTab` is Find Doctors, from before there was a home screen).
+ * The tab bar — Home, Doctors, Appointments, Reports: what a patient opens
+ * most. Profile stays a tab route but has no button; the avatar at the top of
+ * Home and Find Doctors opens it, as does the drawer. Home comes first, so the
+ * app opens on it, as the portal opens on its dashboard. The route names stay
+ * as they were so existing `navigate('MainTabs', { screen: ... })` calls keep
+ * working (`HomeTab` is Find Doctors, from before there was a home screen).
  * The drawer entries of the same names focus these tabs, so each screen exists
  * exactly once whichever entry point is used.
  */
@@ -55,37 +64,33 @@ export const TABS: TabConfig[] = [
   {
     name: 'DashboardTab',
     titleKey: 'tabs.home',
-    icon: 'home-outline',
-    activeIcon: 'home',
+    icon: { outline: 'home-outline', filled: 'home' },
     component: PatientDashboard,
   },
   {
     name: 'HomeTab',
     titleKey: 'tabs.findDoctors',
     icon: 'stethoscope',
-    activeIcon: 'stethoscope',
     component: FindDoctorsStackNavigator,
   },
   {
     name: 'ActivityTab',
     titleKey: 'tabs.appointments',
-    icon: 'calendar-month-outline',
-    activeIcon: 'calendar-month',
+    icon: { outline: 'calendar-number-outline', filled: 'calendar-number' },
     component: AppointmentsStackNavigator,
   },
   {
     name: 'ReportsTab',
     titleKey: 'tabs.reports',
-    icon: 'file-chart-outline',
-    activeIcon: 'file-chart',
+    icon: { outline: 'document-text-outline', filled: 'document-text' },
     component: ReportsStackNavigator,
   },
   {
     name: 'ProfileTab',
     titleKey: 'tabs.profile',
-    icon: 'account-circle-outline',
-    activeIcon: 'account-circle',
+    icon: { outline: 'person-outline', filled: 'person' },
     component: ProfileStackNavigator,
+    hidden: true,
   },
 ];
 
@@ -97,8 +102,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 
 interface TabItemProps {
   label: string;
-  icon: string;
-  activeIcon: string;
+  icon: TabConfig['icon'];
   isFocused: boolean;
   onPress: () => void;
 }
@@ -106,11 +110,20 @@ interface TabItemProps {
 /** Unselected tabs: a step darker than the theme's muted grey, so 11px labels read easily. */
 const inactiveOf = (dark: boolean) => (dark ? '#A3A9BE' : '#5F667D');
 
+const ICON_SIZE = 24;
+
+const TabIcon = ({ icon, filled, color }: { icon: TabConfig['icon']; filled: boolean; color: string }) =>
+  icon === 'stethoscope' ? (
+    <StethoscopeIcon size={ICON_SIZE} color={color} filled={filled} />
+  ) : (
+    <Ionicons name={filled ? icon.filled : icon.outline} size={ICON_SIZE} color={color} />
+  );
+
 /**
  * One tab: the icon sits on a pill that grows in when the tab opens — the
  * Material 3 navigation bar's active indicator.
  */
-const TabItem = ({ label, icon, activeIcon, isFocused, onPress }: TabItemProps) => {
+const TabItem = ({ label, icon, isFocused, onPress }: TabItemProps) => {
   const theme = useTheme();
   const progress = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
 
@@ -148,7 +161,7 @@ const TabItem = ({ label, icon, activeIcon, isFocused, onPress }: TabItemProps) 
             },
           ]}
         />
-        <Icon name={isFocused ? activeIcon : icon} size={22} color={tint} />
+        <TabIcon icon={icon} filled={isFocused} color={tint} />
       </View>
       {/* On a 360dp phone "Appointments" is wider than its tab — the label
           shrinks a little rather than end in "…". */}
@@ -193,6 +206,9 @@ const CustomTabBar = ({
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const tab = TAB_BY_ROUTE[route.name];
+        if (!tab || tab.hidden) {
+          return null;
+        }
         const isFocused = state.index === index;
 
         const onPress = () => {
@@ -210,8 +226,7 @@ const CustomTabBar = ({
           <TabItem
             key={route.key}
             label={(options.title ?? route.name) as string}
-            icon={tab?.icon ?? 'circle-outline'}
-            activeIcon={tab?.activeIcon ?? 'circle'}
+            icon={tab.icon}
             isFocused={isFocused}
             onPress={onPress}
           />
@@ -230,6 +245,9 @@ export const TabNavigator = () => {
     <Tab.Navigator
       tabBar={renderTabBar}
       screenOptions={{ headerShown: false }}
+      // Back returns to the tab you came from — Profile, which has no button,
+      // goes back to wherever its avatar was tapped rather than to Home.
+      backBehavior="history"
     >
       {TABS.map(tab => (
         <Tab.Screen

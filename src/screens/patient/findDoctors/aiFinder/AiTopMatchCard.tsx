@@ -7,6 +7,7 @@ import { getFileUrl, PortalDoctor, stripHonorific } from '@app/core';
 import { CustomAvatar, CustomButton, fontFamilies, useAppTheme } from '@app/ui';
 import { withAlpha } from '../../../../components/ai/aiPalette';
 import { AVAILABLE_COLOR, taka } from '../DoctorListItem';
+import { repeatsSpecialty } from '../doctorText';
 
 /**
  * The doctor AI picked first. Built like the list's own doctor card — same
@@ -41,6 +42,8 @@ export const AiTopMatchCard = memo<AiTopMatchCardProps>(function AiTopMatchCard(
   ]
     .filter(Boolean)
     .join('  •  ');
+  // "General Medicine" under "General Medicine" says nothing new.
+  const showDepartment = !repeatsSpecialty(doctor?.specialty, doctor?.departmentName);
 
   return (
     <Pressable
@@ -82,9 +85,11 @@ export const AiTopMatchCard = memo<AiTopMatchCardProps>(function AiTopMatchCard(
           <Text numberOfLines={1} style={[styles.specialty, { color: theme.colors.primary }]}>
             {doctor?.specialty || t('findDoctors.specialtyNotListed')}
           </Text>
-          <Text numberOfLines={1} style={[styles.meta, { color: theme.colors.onSurfaceVariant }]}>
-            {doctor?.departmentName || t('findDoctors.departmentNotListed')}
-          </Text>
+          {showDepartment ? (
+            <Text numberOfLines={1} style={[styles.meta, { color: theme.colors.onSurfaceVariant }]}>
+              {doctor?.departmentName || t('findDoctors.departmentNotListed')}
+            </Text>
+          ) : null}
           {meta ? (
             <View style={styles.metaRow}>
               <Icon name="map-marker-outline" size={12} color={theme.colors.onSurfaceVariant} />

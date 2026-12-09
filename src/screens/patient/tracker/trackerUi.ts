@@ -220,7 +220,8 @@ const addDays = (iso: string, days: number): string => {
 
 /** "4:00 PM today", "12:00 PM tomorrow", or "25 Nov 2026, 4:00 PM". '' when unreadable. */
 export const whenText = (value: string | null | undefined, today: string, months: string[], t: Translate): string => {
-  const time = formatRecordTime(value);
+  // A no-break space inside the time, so a narrow line never leaves "PM" alone on the next one.
+  const time = formatRecordTime(value).replace(/ /g, '\u00A0');
   const day = toISODateFromApi(value);
   if (!time) return formatRecordDate(value, months);
   if (day && day === today) return t('tracker.todayAt', { time });
@@ -229,14 +230,34 @@ export const whenText = (value: string | null | undefined, today: string, months
   return date ? `${date}, ${time}` : time;
 };
 
-/** The line under a test: when it was collected, became ready, was due, or will be ready. */
-export const testWhenOf = (test: TrackerTest, today: string, months: string[], t: Translate): string => {
-  const when = (value: string) => whenText(value, today, months, t);
-  if (test?.deliveredAt) return t('tracker.when.collected', { when: when(test?.deliveredAt ?? '') });
-  if (test?.reportAt) return t('tracker.when.readyAt', { when: when(test?.reportAt ?? '') });
-  if (test?.dueAt && test?.isOverdue) return t('tracker.when.wasDue', { when: when(test?.dueAt ?? '') });
-  if (test?.dueAt) return t('tracker.when.readyBy', { when: when(test?.dueAt ?? '') });
-  return '';
+/**
+ * The line under a test — when it was collected, became ready, was due, or
+ * will be ready — cut around its time ("Ready by " · "4:00 PM today" · ""), so
+ * the time can stand out. A wording that does not hold the time whole keeps
+ * everything in `before`.
+ */
+export const testWhenPartsOf = (
+  test: TrackerTest | null | undefined,
+  today: string,
+  months: string[],
+  t: Translate,
+): { before: string; when: string; after: string } => {
+  const [key, value] = test?.deliveredAt
+    ? ['tracker.when.collected', test?.deliveredAt ?? '']
+    : test?.reportAt
+      ? ['tracker.when.readyAt', test?.reportAt ?? '']
+      : test?.dueAt && test?.isOverdue
+        ? ['tracker.when.wasDue', test?.dueAt ?? '']
+        : test?.dueAt
+          ? ['tracker.when.readyBy', test?.dueAt ?? '']
+          : ['', ''];
+  if (!key) return { before: '', when: '', after: '' };
+  const when = whenText(value, today, months, t);
+  const text = t(key, { when });
+  const at = when ? text.indexOf(when) : -1;
+  return at < 0
+    ? { before: text, when: '', after: '' }
+    : { before: text.slice(0, at), when, after: text.slice(at + when.length) };
 };
 
 /** The backend's step titles, in plain words. A title it adds later shows as sent. */
@@ -366,4 +387,167 @@ export const initialsOf = (name: string | null | undefined): string => {
   const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words;
   return letters.map(word => word.charAt(0).toUpperCase()).join('') || '?';
+};
+
+/** A time from the backend in milliseconds; NaN when there is none or it cannot be read. */
+const timeOf = (value: string | null | undefined): number => {
+  const text = String(value ?? '').trim();
+  return text ? new Date(text).getTime() : NaN;
+};
+
+/** The latest of some times; '' when none can be read. */
+const latestOf = (values: (string | null | undefined)[]): string =>
+  values.reduce<string>((best, value) => (timeOf(value) > (best ? timeOf(best) : -Infinity) ? String(value) : best), '');
+
+/** The earliest of some times; '' when none can be read. */
+const earliestOf = (values: (string | null | undefined)[]): string =>
+  values.reduce<string>((best, value) => (timeOf(value) < (best ? timeOf(best) : Infinity) ? String(value) : best), '');
+
+/** A test whose report is still being made: neither ready nor collected. */
+const isPendingTest = (test: TrackerTest | null | undefined): boolean =>
+  !!test && !test?.deliveredAt && !test?.reportAt && test?.statusCode !== 'Finalized';
+
+/**
+ * When the reports still being made will be ready, in one line: the latest
+ * due time when every one of them has one ("All reports ready by 5:30 PM
+ * today"), or how many are late — past due by the backend's word or by the
+ * clock. '' when nothing is pending or a due time is missing: no promise is
+ * better than a wrong one.
+ */
+export const reportsEtaOf = (
+  tests: TrackerTest[] | null | undefined,
+  today: string,
+  months: string[],
+  t: Translate,
+  now: number = Date.now(),
+): { text: string; late: boolean } => {
+  const pending = (tests ?? []).filter(isPendingTest);
+  if (!pending.length) return { text: '', late: false };
+  const late = pending.filter(test => test?.isOverdue || timeOf(test?.dueAt) < now).length;
+  if (late > 0) return { text: t('tracker.etaLate', { count: late }), late: true };
+  if (!pending.every(test => Number.isFinite(timeOf(test?.dueAt)))) return { text: '', late: false };
+  const due = latestOf(pending.map(test => test?.dueAt));
+  return { text: t('tracker.etaReady', { count: pending.length, when: whenText(due, today, months, t) }), late: false };
+};
+
+/** When the tracker last heard of a visit: the time on the day itself, the date on any other. */
+export const updatedAtText = (value: string | null | undefined, today: string, months: string[]): string => {
+  const day = toISODateFromApi(value);
+  if (!day) return '';
+  return (day === today && formatRecordTime(value)) || formatRecordDate(value, months);
+};
+
+/**
+ * Under the bar's four stops on the visit screen, when each happened: the
+ * doctor, the first sample or scan, its arrival at the lab, and the report —
+ * ready, or due ("by 5:30 PM") while every pending one has a time and none is
+ * late. A time on another day than the one shown reads as its date.
+ */
+export const stopTimesOf = (
+  visit: TrackerVisit | null | undefined,
+  shownDay: string,
+  months: string[],
+  t: Translate,
+  now: number = Date.now(),
+): string[] => {
+  const tests = visit?.tests ?? [];
+  const at = (value: string): string => {
+    const day = toISODateFromApi(value);
+    if (!day) return '';
+    return (day === shownDay && formatRecordTime(value)) || formatRecordDate(value, months);
+  };
+  const doctor = latestOf((visit?.steps ?? []).filter(step => step?.kind === 'Consultation').map(step => step?.at));
+  const pending = tests.filter(isPendingTest);
+  const onTime = pending.length > 0 && pending.every(test => !test?.isOverdue && timeOf(test?.dueAt) >= now);
+  const report = !tests.length
+    ? ''
+    : !pending.length
+      ? at(latestOf(tests.map(test => test?.reportAt)))
+      : onTime
+        ? t('tracker.stopBy', { when: at(latestOf(pending.map(test => test?.dueAt))) })
+        : '';
+  return [
+    at(doctor),
+    at(earliestOf(tests.map(test => test?.collectedAt))),
+    at(earliestOf(tests.map(test => test?.atLabAt))),
+    report,
+  ];
+};
+
+/** A step's icon on the visit's timeline. */
+export const stepIconOf = (step: TrackerStep | null | undefined): string => {
+  const title = (step?.title ?? '').toLowerCase();
+  if (title.includes('refund')) return 'cash-refund';
+  if (title.includes('finalized')) return 'file-check-outline';
+  switch (step?.kind) {
+    case 'Registration':
+      return 'account-check-outline';
+    case 'Appointment':
+      return 'calendar-check-outline';
+    case 'Consultation':
+      return 'stethoscope';
+    case 'Billing':
+      return 'receipt';
+    case 'Payment':
+      return 'cash';
+    case 'Sample':
+      return 'water-outline';
+    case 'Lab':
+      return 'flask-outline';
+    case 'Imaging':
+      return 'radiology-box-outline';
+    case 'Delivery':
+      return 'file-send-outline';
+    default:
+      return 'circle-medium';
+  }
+};
+
+/**
+ * A short meter of reports: a cell a test, at most `max` (then each cell is a
+ * share), the ready ones filled. A share never reads as none or all unless it is.
+ */
+export const meterOf = (
+  ready: number | null | undefined,
+  total: number | null | undefined,
+  max = 6,
+): { cells: number; filled: number } => {
+  const count = Math.max(0, Math.floor(Number(total) || 0));
+  if (!count) return { cells: 0, filled: 0 };
+  const done = Math.min(count, Math.max(0, Math.floor(Number(ready) || 0)));
+  const cells = Math.min(count, Math.max(1, Math.floor(max)));
+  if (done === 0) return { cells, filled: 0 };
+  if (done === count) return { cells, filled: cells };
+  return { cells, filled: Math.min(cells - 1, Math.max(1, Math.round((done / count) * cells))) };
+};
+
+const VIOLET = {
+  light: { color: '#7048E8', tint: '#F0EBFF' },
+  dark: { color: '#B197FC', tint: '#261E3D' },
+};
+
+/** A test's colours by kind: a scan or X-ray violet, a lab test the tracker's blue. */
+export const testToneOf = (test: TrackerTest | null | undefined, isDark?: boolean) =>
+  /radiology|imaging/i.test(test?.type ?? '') ? VIOLET[isDark ? 'dark' : 'light'] : trackerTone('progress', isDark);
+
+/**
+ * The Home card when no visit is going on: the newest registration's last
+ * word ("All reports collected" over "Last update 26 Nov 2026"), with the
+ * name when the account has more than one person. Nothing without anyone.
+ */
+export const trackerRestOf = (
+  people: TrackerPerson[] | null | undefined,
+  today: string,
+  months: string[],
+  t: Translate,
+): { headline: string; note: string; done: boolean } => {
+  const person = people?.[0];
+  if (!person) return { headline: '', note: '', done: false };
+  const current = stageOf(person?.whereNow, dayKindOf(latestDayOf(person), today));
+  const name = (people?.length ?? 0) > 1 ? person?.patientName ?? '' : '';
+  return {
+    headline: stageText(current, t),
+    note: [name, personNoteOf(person, months, t)].filter(Boolean).join(' · '),
+    done: current.tone === 'done',
+  };
 };

@@ -10,6 +10,8 @@ interface CustomSearchbarProps {
   style?: StyleProp<ViewStyle>;
   /** The magnifier's colour; the muted text tone when left out. */
   iconColor?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 /** What a ref on the search bar holds: `focus()` brings up the keyboard in it. */
@@ -17,7 +19,7 @@ export type CustomSearchbarHandle = React.ComponentRef<typeof Searchbar>;
 
 export const CustomSearchbar = memo(
   forwardRef<CustomSearchbarHandle, CustomSearchbarProps>(function CustomSearchbar(
-    { value, onChangeText, placeholder = 'Search...', style, iconColor },
+    { value, onChangeText, placeholder = 'Search...', style, iconColor, onFocus, onBlur },
     ref,
   ) {
     const theme = useTheme();
@@ -45,6 +47,8 @@ export const CustomSearchbar = memo(
         inputStyle={inputStyle}
         theme={searchbarTheme}
         iconColor={iconColor}
+        onFocus={onFocus}
+        onBlur={onBlur}
       />
     );
   }),

@@ -161,7 +161,7 @@
       "othersOnly": "আপনার জন্য {{count}} জন ডাক্তার",
       "othersOnly_plural": "আপনার জন্য {{count}} জন ডাক্তার",
       "noMatch": "এখন মানানসই কোনো ডাক্তার পাওয়া যায়নি",
-      "noMatchHint": "নিচের তালিকা দেখুন, অথবা সমস্যাটা অন্যভাবে বলুন।",
+      "noMatchHint": "সব ডাক্তার দেখতে পেছনে যান, অথবা সমস্যাটা অন্যভাবে বলুন।",
       "newSearch": "নতুন খোঁজ",
       "disclaimer": "শুধু AI-এর পরামর্শ — রোগনির্ণয় নয়",
       "notices": {
@@ -172,7 +172,13 @@
         "recordFailed": "রেকর্ডিং শুরু হয়নি — আবার চেষ্টা করুন"
       },
       "listen": "পরামর্শটি শুনুন",
-      "stopListening": "থামান"
+      "stopListening": "থামান",
+      "entryTitle": "কোন ডাক্তার দেখাবেন?",
+      "entrySubtitle": "সমস্যা লিখুন বা বলুন — AI ডাক্তার ম্যাচ বিশেষজ্ঞ দেখিয়ে দেবে",
+      "pageTitle": "কেমন বোধ করছেন বলুন",
+      "pageSubtitle": "AI সঠিক বিশেষজ্ঞ আর বুক করার মতো ডাক্তার দেখিয়ে দেবে।",
+      "speakButton": "মুখে বলুন",
+      "startWith": "অথবা এখান থেকে শুরু করুন"
     },
     "all": "সব",
     "allDoctors": "সব ডাক্তার",
@@ -193,7 +199,15 @@
     "allDepartments": "সব বিভাগ",
     "availableOn": "যেদিন বসেন",
     "anyDay": "যেকোনো দিন",
-    "today": "আজ"
+    "today": "আজ",
+    "searching": "খোঁজা হচ্ছে…",
+    "doctorCount": "{{count}} জন ডাক্তার",
+    "doctorCount_plural": "{{count}} জন ডাক্তার",
+    "forQuery": "“{{query}}”-এর জন্য",
+    "noMatchFor": "“{{query}}” নামে কোনো ডাক্তার পাওয়া যায়নি",
+    "noMatchForHint": "বানান দেখুন, অথবা Cardiology-র মতো কোনো স্পেশালিটি দিয়ে খুঁজুন।",
+    "clearSearch": "সার্চ মুছুন",
+    "closeSearch": "সার্চ বন্ধ করুন"
   },
   "appointments": {
     "queueTitle": "আজকের সিরিয়াল",
@@ -426,7 +440,7 @@
     "6": "শনিবার"
   },
   "tabs": {
-    "findDoctors": "ডাক্তার খুঁজুন",
+    "findDoctors": "ডাক্তার",
     "reports": "রিপোর্ট",
     "appointments": "অ্যাপয়েন্টমেন্ট",
     "profile": "প্রোফাইল",
@@ -1044,6 +1058,12 @@
     "reportsReady": "{{total}}টা রিপোর্টের মধ্যে {{ready}}টা রেডি",
     "lastUpdateOn": "সর্বশেষ আপডেট {{date}}",
     "todaySoFar": "আজ যা হয়েছে",
+    "updated": "আপডেট {{when}}",
+    "etaReady": "রিপোর্ট রেডি হবে {{when}}-এর মধ্যে",
+    "etaReady_plural": "সব রিপোর্ট রেডি হবে {{when}}-এর মধ্যে",
+    "etaLate": "{{count}}টা রিপোর্ট দেরি হচ্ছে",
+    "etaLate_plural": "{{count}}টা রিপোর্ট দেরি হচ্ছে",
+    "stopBy": "{{when}}-এর মধ্যে",
     "whatHappened": "সেদিন যা হয়েছে",
     "now": {
       "waitingSample": "স্যাম্পল দিন",
@@ -1202,7 +1222,7 @@
     "overview": "এক নজরে",
     "reportsPending": "রিপোর্ট বাকি",
     "trackerMore": "আরও {{count}} জন",
-    "trackerHint": "আপনার টেস্ট কোথায় আছে আর রিপোর্ট কখন রেডি হবে, দেখুন",
+    "trackerHint": "পরের ভিজিটে এটা লাইভ হবে: কোথায় যাবেন আর কোন রিপোর্ট কখন রেডি হবে।",
     "reportsReady": "রিপোর্ট প্রস্তুত",
     "billsDue": "বকেয়া বিল",
     "unreadMessages": "অপঠিত মেসেজ",

@@ -9,6 +9,13 @@ import {
   initialsOf,
   isLiveVisit,
   latestDayOf,
+  meterOf,
+  reportsEtaOf,
+  stepIconOf,
+  stopTimesOf,
+  testWhenPartsOf,
+  trackerRestOf,
+  updatedAtText,
   personNoteOf,
   roomText,
   stageOf,
@@ -19,7 +26,6 @@ import {
   stepTitleOf,
   testIconOf,
   testStatusOf,
-  testWhenOf,
   trackerCardOf,
   visitDaysOf,
   whenText,
@@ -168,13 +174,18 @@ describe('testStatusOf', () => {
 
 describe('whenText', () => {
   it('says today and tomorrow in words, and dates anything else', () => {
-    expect(whenText('2026-12-08T16:00:00', TODAY, MONTHS, t)).toBe('tracker.todayAt {"time":"4:00 PM"}');
-    expect(whenText('2026-12-09T12:00:00', TODAY, MONTHS, t)).toBe('tracker.tomorrowAt {"time":"12:00 PM"}');
-    expect(whenText('2026-11-25T09:30:00', TODAY, MONTHS, t)).toBe('25 Nov 2026, 9:30 AM');
+    expect(whenText('2026-12-08T16:00:00', TODAY, MONTHS, t)).toBe('tracker.todayAt {"time":"4:00\u00A0PM"}');
+    expect(whenText('2026-12-09T12:00:00', TODAY, MONTHS, t)).toBe('tracker.tomorrowAt {"time":"12:00\u00A0PM"}');
+    expect(whenText('2026-11-25T09:30:00', TODAY, MONTHS, t)).toBe('25 Nov 2026, 9:30\u00A0AM');
   });
 
   it('rolls tomorrow over a month end', () => {
-    expect(whenText('2026-12-01T08:00:00', '2026-11-30', MONTHS, t)).toBe('tracker.tomorrowAt {"time":"8:00 AM"}');
+    expect(whenText('2026-12-01T08:00:00', '2026-11-30', MONTHS, t)).toBe('tracker.tomorrowAt {"time":"8:00\u00A0AM"}');
+  });
+
+  it('keeps the time in one piece, so a narrow line breaks before it, not inside it', () => {
+    expect(whenText('2026-12-08T13:00:00', TODAY, MONTHS, t)).not.toContain('1:00 PM');
+    expect(whenText('2026-12-08T13:00:00', TODAY, MONTHS, t)).toContain('1:00\u00A0PM');
   });
 
   it('gives a bare date as a date and nothing for nothing', () => {
@@ -183,20 +194,26 @@ describe('whenText', () => {
   });
 });
 
-describe('testWhenOf', () => {
+describe('the line under a test', () => {
+  /** The whole line, as the screen shows it. */
+  const whenLine = (test: TrackerTest) => {
+    const { before, when, after } = testWhenPartsOf(test, TODAY, MONTHS, t);
+    return `${before}${when}${after}`;
+  };
+
   it('says when the report will be ready, or that it is late', () => {
-    expect(testWhenOf(test_({ dueAt: '2026-12-08T16:00:00' }), TODAY, MONTHS, t)).toContain('tracker.when.readyBy');
-    expect(testWhenOf(test_({ dueAt: '2026-12-08T11:30:00', isOverdue: true }), TODAY, MONTHS, t)).toContain(
+    expect(whenLine(test_({ dueAt: '2026-12-08T16:00:00' }))).toContain('tracker.when.readyBy');
+    expect(whenLine(test_({ dueAt: '2026-12-08T11:30:00', isOverdue: true }))).toContain(
       'tracker.when.wasDue',
     );
   });
 
   it('says when it became ready or was collected, and nothing with no times', () => {
-    expect(testWhenOf(test_({ reportAt: '2026-12-08T14:00:00' }), TODAY, MONTHS, t)).toContain('tracker.when.readyAt');
-    expect(testWhenOf(test_({ deliveredAt: '2026-12-08T15:00:00' }), TODAY, MONTHS, t)).toContain(
+    expect(whenLine(test_({ reportAt: '2026-12-08T14:00:00' }))).toContain('tracker.when.readyAt');
+    expect(whenLine(test_({ deliveredAt: '2026-12-08T15:00:00' }))).toContain(
       'tracker.when.collected',
     );
-    expect(testWhenOf(test_({}), TODAY, MONTHS, t)).toBe('');
+    expect(whenLine(test_({}))).toBe('');
   });
 });
 
@@ -382,5 +399,153 @@ describe('Home card', () => {
     expect(cardHintOf(stageOf(where({ code: 'InLab' })), '', t)).toBe('');
     expect(cardHintOf(stageOf(where({ group: 'AllDelivered' })), '', t)).toBe('');
     expect(cardHintOf(null, '', t)).toBe('');
+  });
+
+  it('rests on the newest visit\'s last word, with the name only when there is more than one person', () => {
+    const done = trackerRestOf(
+      [person({ whereNow: where({ group: 'AllDelivered' }), testReported: 2, testDelivered: 2 })],
+      TODAY,
+      MONTHS,
+      t,
+    );
+    expect(done.headline).toBe('tracker.now.allDone');
+    expect(done.note).toContain('tracker.lastUpdateOn');
+    expect(done.done).toBe(true);
+    const two = trackerRestOf([person({ patientName: 'Karim' }), person({ patientId: 2 })], TODAY, MONTHS, t);
+    expect(two.note).toBe('Karim · tracker.reportsReady {"ready":0,"total":2}');
+    expect(two.done).toBe(false);
+    expect(trackerRestOf([], TODAY, MONTHS, t)).toEqual({ headline: '', note: '', done: false });
+    expect(trackerRestOf(null, TODAY, MONTHS, t)).toEqual({ headline: '', note: '', done: false });
+  });
+});
+
+describe('report times', () => {
+  const NOW = new Date('2026-12-08T12:00:00').getTime();
+  const visitOf = (fields: Partial<TrackerVisit>) => ({ steps: [], tests: [], ...fields }) as unknown as TrackerVisit;
+
+  it('promises a time only when every report still on the way has one', () => {
+    const tests = [
+      test_({ dueAt: '2026-12-08T16:00:00' }),
+      test_({ dueAt: '2026-12-08T14:00:00' }),
+      test_({ reportAt: '2026-12-08T11:00:00' }),
+    ];
+    const eta = reportsEtaOf(tests, TODAY, MONTHS, t, NOW);
+    expect(eta.late).toBe(false);
+    expect(eta.text).toContain('tracker.etaReady {"count":2,');
+    expect(eta.text).toContain('4:00\u00A0PM');
+    expect(reportsEtaOf([...tests, test_({})], TODAY, MONTHS, t, NOW)).toEqual({ text: '', late: false });
+  });
+
+  it('counts the late ones, by the lab\'s word or by the clock', () => {
+    const tests = [
+      test_({ dueAt: '2026-12-08T11:00:00' }),
+      test_({ dueAt: '2026-12-08T16:00:00', isOverdue: true }),
+      test_({ dueAt: '2026-12-08T17:00:00' }),
+    ];
+    expect(reportsEtaOf(tests, TODAY, MONTHS, t, NOW)).toEqual({ text: 'tracker.etaLate {"count":2}', late: true });
+  });
+
+  it('says nothing once every report is out', () => {
+    const tests = [test_({ deliveredAt: '2026-12-08T11:00:00' }), test_({ statusCode: 'Finalized' })];
+    expect(reportsEtaOf(tests, TODAY, MONTHS, t, NOW)).toEqual({ text: '', late: false });
+    expect(reportsEtaOf(null, TODAY, MONTHS, t, NOW)).toEqual({ text: '', late: false });
+  });
+
+  it('says when the card changed: the time today, the date before', () => {
+    expect(updatedAtText('2026-12-08T11:30:00', TODAY, MONTHS)).toBe('11:30 AM');
+    expect(updatedAtText('2026-11-26T09:00:00', TODAY, MONTHS)).toBe('26 Nov 2026');
+    expect(updatedAtText('', TODAY, MONTHS)).toBe('');
+    expect(updatedAtText(null, TODAY, MONTHS)).toBe('');
+  });
+
+  it('times the four stops: the doctor, the first sample, the first at the lab, the report', () => {
+    const visit = visitOf({
+      steps: [
+        step({ kind: 'Billing', at: '2026-12-08T10:20:00' }),
+        step({ kind: 'Consultation', at: '2026-12-08T10:05:00' }),
+      ],
+      tests: [
+        test_({ collectedAt: '2026-12-08T10:40:00', atLabAt: '2026-12-08T11:10:00', dueAt: '2026-12-08T16:00:00' }),
+        test_({ collectedAt: '2026-12-08T10:35:00', atLabAt: '2026-12-08T11:00:00', dueAt: '2026-12-08T15:00:00' }),
+      ],
+    });
+    expect(stopTimesOf(visit, TODAY, MONTHS, t, NOW)).toEqual([
+      '10:05 AM',
+      '10:35 AM',
+      '11:00 AM',
+      'tracker.stopBy {"when":"4:00 PM"}',
+    ]);
+  });
+
+  it('gives the last ready time once all are ready, as a date on another day, and no promise when one is late', () => {
+    const ready = visitOf({
+      tests: [
+        test_({ reportAt: '2026-12-08T14:00:00' }),
+        test_({ reportAt: '2026-12-10T09:00:00', deliveredAt: '2026-12-10T10:00:00' }),
+      ],
+    });
+    expect(stopTimesOf(ready, TODAY, MONTHS, t, NOW)[3]).toBe('10 Dec 2026');
+    const late = visitOf({ tests: [test_({ dueAt: '2026-12-08T11:00:00' }), test_({ dueAt: '2026-12-08T16:00:00' })] });
+    expect(stopTimesOf(late, TODAY, MONTHS, t, NOW)).toEqual(['', '', '', '']);
+    expect(stopTimesOf(null, TODAY, MONTHS, t, NOW)).toEqual(['', '', '', '']);
+  });
+});
+
+describe('testWhenPartsOf', () => {
+  const english = (key: string, options?: Record<string, unknown>) =>
+    key === 'tracker.when.readyBy'
+      ? `Ready by ${options?.when}`
+      : key === 'tracker.todayAt'
+        ? `today, ${options?.time}`
+        : key;
+  const bangla = (key: string, options?: Record<string, unknown>) =>
+    key === 'tracker.when.readyBy' ? `${options?.when}-এর মধ্যে রেডি` : String(options?.time ?? key);
+
+  it('cuts the time out of the words, wherever the language puts it', () => {
+    const test = test_({ dueAt: '2026-12-08T16:00:00' });
+    expect(testWhenPartsOf(test, TODAY, MONTHS, english)).toEqual({
+      before: 'Ready by ',
+      when: 'today, 4:00\u00A0PM',
+      after: '',
+    });
+    expect(testWhenPartsOf(test, TODAY, MONTHS, bangla)).toEqual({
+      before: '',
+      when: '4:00\u00A0PM',
+      after: '-এর মধ্যে রেডি',
+    });
+  });
+
+  it('keeps the words whole when the time is not in them, and gives nothing with no times', () => {
+    expect(testWhenPartsOf(test_({ reportAt: '2026-12-08T14:00:00' }), TODAY, MONTHS, english)).toEqual({
+      before: 'tracker.when.readyAt',
+      when: '',
+      after: '',
+    });
+    expect(testWhenPartsOf(test_({}), TODAY, MONTHS, english)).toEqual({ before: '', when: '', after: '' });
+    expect(testWhenPartsOf(null, TODAY, MONTHS, english)).toEqual({ before: '', when: '', after: '' });
+  });
+});
+
+describe('stepIconOf', () => {
+  it('draws each kind of step, and a refund or a finished report by its own', () => {
+    expect(stepIconOf(step({ kind: 'Consultation' }))).toBe('stethoscope');
+    expect(stepIconOf(step({ kind: 'Sample' }))).toBe('water-outline');
+    expect(stepIconOf(step({ kind: 'Payment', title: 'Refund issued' }))).toBe('cash-refund');
+    expect(stepIconOf(step({ kind: 'Lab', title: 'Report Finalized' }))).toBe('file-check-outline');
+    expect(stepIconOf(step({ kind: 'Something new' }))).toBe('circle-medium');
+    expect(stepIconOf(null)).toBe('circle-medium');
+  });
+});
+
+describe('meterOf', () => {
+  it('gives a cell a test, a share past the most, and never shows a part as none or all', () => {
+    expect(meterOf(1, 3)).toEqual({ cells: 3, filled: 1 });
+    expect(meterOf(0, 3)).toEqual({ cells: 3, filled: 0 });
+    expect(meterOf(3, 3)).toEqual({ cells: 3, filled: 3 });
+    expect(meterOf(1, 20)).toEqual({ cells: 6, filled: 1 });
+    expect(meterOf(19, 20)).toEqual({ cells: 6, filled: 5 });
+    expect(meterOf(6, 24, 12)).toEqual({ cells: 12, filled: 3 });
+    expect(meterOf(5, 0)).toEqual({ cells: 0, filled: 0 });
+    expect(meterOf(null, undefined)).toEqual({ cells: 0, filled: 0 });
   });
 });
